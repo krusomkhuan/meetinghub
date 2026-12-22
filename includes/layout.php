@@ -78,7 +78,10 @@ function page_foot(): void
     ?>
 </main>
 </div>
-<footer class="container-xl foot"><?= e(cfg('app_title')) ?> <?= e(cfg('org_name')) ?></footer>
+<footer class="container-xl foot">
+  <span><?= e(cfg('app_title')) ?> <?= e(cfg('org_name')) ?></span>
+  <span>ผู้พัฒนาระบบ: <?= e(cfg('developer')) ?> <span class="version">เวอร์ชัน <?= e(cfg('app_version')) ?></span></span>
+</footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= e(url('assets/app.js')) ?>?v=<?= filemtime(__DIR__ . '/../assets/app.js') ?>"></script>
 </body>

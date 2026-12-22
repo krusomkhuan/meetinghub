@@ -22,3 +22,7 @@ document.querySelectorAll('input[type="password"]').forEach((el) => {
   render();
   box.append(btn);
 });
+// ไม่เลื่อนแบนเนอร์เอง ถ้าผู้ใช้ตั้งเครื่องให้ลดการเคลื่อนไหว
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.querySelectorAll('[data-bs-ride]').forEach((el) => el.removeAttribute('data-bs-ride'));
+}

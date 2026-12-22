@@ -32,6 +32,22 @@ if (is_post()) {
 }
 page_head('เข้าสู่ระบบ');
 ?>
+<div class="login-grid">
+<?php if ($banners = cfg('banners')): ?>
+<section id="banner" class="carousel slide banner" data-bs-ride="carousel" data-bs-interval="6000" aria-label="แนะนำระบบ">
+  <div class="carousel-inner">
+    <?php foreach ($banners as $i => [$file, $title, $text]): ?><div class="carousel-item<?= $i ? '' : ' active' ?>">
+      <img src="<?= e(url('assets/banners/' . $file)) ?>" alt="">
+      <div class="banner-text"><h2><?= e($title) ?></h2><p><?= e($text) ?></p></div>
+    </div><?php endforeach ?>
+  </div>
+  <?php if (count($banners) > 1): ?>
+  <div class="carousel-indicators"><?php foreach ($banners as $i => $_): ?><button type="button" data-bs-target="#banner" data-bs-slide-to="<?= $i ?>"<?= $i ? '' : ' class="active" aria-current="true"' ?> aria-label="ภาพที่ <?= $i + 1 ?>"></button><?php endforeach ?></div>
+  <button class="carousel-control-prev" type="button" data-bs-target="#banner" data-bs-slide="prev" aria-label="ภาพก่อนหน้า"><i class="bi bi-chevron-left"></i></button>
+  <button class="carousel-control-next" type="button" data-bs-target="#banner" data-bs-slide="next" aria-label="ภาพถัดไป"><i class="bi bi-chevron-right"></i></button>
+  <?php endif ?>
+</section>
+<?php endif ?>
 <div class="panel auth">
   <h1 class="mb-1"><?= e(cfg('app_name')) ?></h1>
   <p class="sub"><?= e(cfg('app_title')) ?></p>
@@ -42,5 +58,6 @@ page_head('เข้าสู่ระบบ');
     <button class="btn btn-primary w-100">เข้าสู่ระบบ</button>
   </form>
   <p class="mt-3 mb-0 text-center">ยังไม่มีบัญชี <a href="register.php">สมัครใช้งาน</a></p>
+</div>
 </div>
 <?php page_foot();

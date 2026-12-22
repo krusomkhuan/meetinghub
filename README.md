@@ -2,6 +2,8 @@
 
 ระบบจองห้องประชุมออนไลน์ วิทยาลัยการอาชีพโพนทอง (PHP 8.1+ และ MySQL/MariaDB)
 
+ผู้พัฒนาระบบ: ครูสมควร สากำ เวอร์ชัน 1.0.0 (แก้ได้ที่ `config/config.php`)
+
 ## ติดตั้ง
 1. วางโฟลเดอร์ไว้ที่ `htdocs/meetinghub` แล้วเปิด Apache และ MySQL
 2. ถ้าฐานข้อมูลมีรหัสผ่านหรือ URL ต่างไป ให้สร้าง `config/config.local.php` ที่ `return [...]` ทับค่าใน `config/config.php`
