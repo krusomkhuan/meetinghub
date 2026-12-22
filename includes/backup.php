@@ -34,37 +34,22 @@ function backup_prune(): array
     return array_filter($old, fn($name) => unlink(BACKUP_DIR . $name));
 }
 
-/** สร้างไฟล์สำรองทั้งฐานข้อมูล แล้วคืนชื่อไฟล์ */
+function backup_name(bool $auto = false): string
+{
+    return 'meetinghub_' . ($auto ? 'auto_' : '') . date('Ymd-His') . '_' . bin2hex(random_bytes(4)) . '.sql';
+}
+
+/** สร้างไฟล์สำรองทั้งฐานข้อมูลเก็บใน backups/ แล้วคืนชื่อไฟล์ */
 function backup_create(bool $auto = false): string
 {
-    $name = 'meetinghub_' . ($auto ? 'auto_' : '') . date('Ymd-His') . '_' . bin2hex(random_bytes(4)) . '.sql';
+    $name = backup_name($auto);
     $temp = BACKUP_DIR . $name . '.tmp';
     $file = @fopen($temp, 'xb');
     if (!$file) {
         throw new RuntimeException('Cannot write to backups/');
     }
-    $write = function (string $text) use ($file): void {
-        if (fwrite($file, $text) !== strlen($text)) {
-            throw new RuntimeException('Backup write failed');
-        }
-    };
-    $pdo = pdo_connect(); // แยกการเชื่อมต่อ เพื่ออ่านทุกตารางจากช่วงเวลาเดียวกัน
     try {
-        $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-        $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
-        $write('-- ' . cfg('app_name') . ' backup ' . date('Y-m-d H:i:s') . "\nSET NAMES utf8mb4;\nSET time_zone = '+07:00';\nSET sql_mode = 'NO_AUTO_VALUE_ON_ZERO';\nSET FOREIGN_KEY_CHECKS = 0;\n");
-        // อ่านรายชื่อตารางจากฐานข้อมูลจริง เพื่อไม่ให้ตารางที่เพิ่มภายหลังตกหล่น
-        $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
-        foreach ($tables as $table) {
-            $create = $pdo->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1];
-            $write("\nDROP TABLE IF EXISTS `$table`;\n$create;\n");
-            foreach ($pdo->query("SELECT * FROM `$table`") as $row) {
-                $values = array_map(fn($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), $row);
-                $write("INSERT INTO `$table` (`" . implode('`,`', array_keys($row)) . '`) VALUES (' . implode(',', $values) . ");\n");
-            }
-        }
-        $write("\nSET FOREIGN_KEY_CHECKS = 1;\n-- end of backup\n");
-        $pdo->exec('COMMIT');
+        backup_dump($file);
         if (!fclose($file) || !rename($temp, BACKUP_DIR . $name)) {
             throw new RuntimeException('Backup could not be finalised');
         }
@@ -76,4 +61,41 @@ function backup_create(bool $auto = false): string
         throw $ex;
     }
     return $name;
+}
+
+/**
+ * เขียนข้อมูลทุกตารางลงไฟล์ที่เปิดไว้
+ * @param resource $file
+ */
+function backup_dump($file): void
+{
+    $write = function (string $text) use ($file): void {
+        if (fwrite($file, $text) !== strlen($text)) {
+            throw new RuntimeException('Backup write failed');
+        }
+    };
+    $pdo = pdo_connect(); // แยกการเชื่อมต่อ เพื่ออ่านทุกตารางจากช่วงเวลาเดียวกัน
+    $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+    $write('-- ' . cfg('app_name') . ' backup ' . date('Y-m-d H:i:s') . "\nSET NAMES utf8mb4;\nSET time_zone = '+07:00';\nSET sql_mode = 'NO_AUTO_VALUE_ON_ZERO';\nSET FOREIGN_KEY_CHECKS = 0;\n");
+    // อ่านรายชื่อตารางจากฐานข้อมูลจริง เพื่อไม่ให้ตารางที่เพิ่มภายหลังตกหล่น
+    $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($tables as $table) {
+        $create = $pdo->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1];
+        $write("\nDROP TABLE IF EXISTS `$table`;\n$create;\n");
+        foreach ($pdo->query("SELECT * FROM `$table`") as $row) {
+            $values = array_map(fn($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), $row);
+            $write("INSERT INTO `$table` (`" . implode('`,`', array_keys($row)) . '`) VALUES (' . implode(',', $values) . ");\n");
+        }
+    }
+    $write("\nSET FOREIGN_KEY_CHECKS = 1;\n-- end of backup\n");
+    $pdo->exec('COMMIT');
+}
+
+function backup_headers(string $name, int $bytes): void
+{
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . $name . '"');
+    header('Content-Length: ' . $bytes);
+    header('Cache-Control: no-store');
 }

@@ -128,6 +128,19 @@ $file = $val("SELECT detail FROM audit_logs WHERE action = 'backup_create'"); ch
 foreach (['rooms', 'bookings', 'vehicles', 'drivers', 'vehicle_bookings', 'vehicle_approvals', 'vehicle_trips', 'user_permissions'] as $t) { check("ไฟล์สำรองมีข้อมูล $t", str_contains($sqlText, "INSERT INTO `$t`")); }
 $adm->get('admin/backups.php'); check('ไฟล์เดียวกันเห็นจากระบบห้อง', $has($adm, $file) && $has($adm, 'app-room'));
 $adm->post('admin/backups.php', ['action' => 'delete', 'file' => $file]); clearstatcache(); $adm->get('portal.php'); check('ผู้ดูแลเห็นปุ่มสำรองในหน้าเลือกระบบ', $has($adm, 'สำรองข้อมูลทั้ง 2 ระบบ')); $u['head']->get('portal.php'); check('คนอื่นไม่เห็นปุ่มสำรอง', !$has($u['head'], 'สำรองข้อมูล'));
+// สำรองแล้วดาวน์โหลดทันที: ไม่มีไฟล์ค้างบนเซิร์ฟเวอร์ และนำเข้าแล้วข้อมูลตรงกัน
+$direct = fn() => $val("SELECT COUNT(*) FROM audit_logs WHERE action = 'backup_direct'");
+$u['head']->post('admin/backups.php', ['action' => 'direct'], 'vehicle/my.php'); check('คนที่ไม่ใช่ผู้ดูแลดาวน์โหลดข้อมูลสำรองไม่ได้', $u['head']->code === 403 && !$has($u['head'], 'INSERT INTO') && $direct() === '0');
+$sums = function (string $db) use ($root) { $o = []; foreach (['users', 'rooms', 'bookings', 'vehicles', 'drivers', 'vehicle_bookings', 'vehicle_approvals', 'vehicle_trips', 'user_permissions', 'notifications'] as $t) { $o[$t] = $root->query("CHECKSUM TABLE $db.$t")->fetch(PDO::FETCH_NUM)[1]; } return $o; };
+$sqlText = $adm->post('admin/backups.php', ['action' => 'direct']);
+check('ดาวน์โหลดได้ไฟล์ครบถึงท้าย', $adm->code === 200 && strpos($sqlText, '-- ') === 0 && substr($sqlText, -17) === "-- end of backup\n", substr($sqlText, -60));
+$name = (string) $val("SELECT detail FROM audit_logs WHERE action = 'backup_direct'");
+check('มี log และไม่เก็บไฟล์บนเซิร์ฟเวอร์', $direct() === '1' && $name !== '' && !glob(__DIR__ . '/../backups/' . $name . '*'));
+$root->exec('DROP DATABASE IF EXISTS ' . TEST_DB . '_restore'); $root->exec('CREATE DATABASE ' . TEST_DB . '_restore CHARACTER SET utf8mb4');
+$rdb = new PDO('mysql:host=' . $c['db_host'] . ';dbname=' . TEST_DB . '_restore;charset=utf8mb4', $c['db_user'], $c['db_pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => true]);
+$st = $rdb->query($sqlText); while ($st->nextRowset()) { } unset($st);
+check('กู้คืนไฟล์ที่ดาวน์โหลดแล้วข้อมูลตรงกัน', $sums(TEST_DB) === $sums(TEST_DB . '_restore')); unset($rdb);
+$root->exec('DROP DATABASE ' . TEST_DB . '_restore');
 $adm->get('admin/vehicle/'); check('CarHub ไม่มีเมนูสำรองซ้ำ', !$has($adm, 'backups.php'));
 check('ลบไฟล์ทดสอบ', !is_file(__DIR__ . '/../backups/' . $file));
 

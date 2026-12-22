@@ -16,7 +16,7 @@
 - หลังบ้าน (`admin/`): ภาพรวม อนุมัติคำขอ รายงาน (พิมพ์และส่งออก CSV) จัดการห้อง จัดการผู้ใช้
 - `includes/bookings.php`: กฎการจองทั้งหมด
 - `includes/audit.php`: บันทึกการใช้งาน (Log)
-- `includes/backup.php`: สำรองข้อมูล ไฟล์เก็บใน `backups/`
+- `includes/backup.php`: สำรองข้อมูล ดาวน์โหลดทันทีโดยไม่เก็บบนเซิร์ฟเวอร์ หรือเก็บใน `backups/`
 
 - `portal.php`: หน้าเลือกระบบ
 - `vehicle/`, `admin/vehicle/`, `includes/vehicle.php`: ระบบจองรถส่วนกลาง CarHub (ชื่อ สี โลโก้ แก้ที่ `modules` ใน `config/config.php`)

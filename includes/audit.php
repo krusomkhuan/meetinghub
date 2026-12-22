@@ -14,7 +14,7 @@ const AUDIT_ACTIONS = [
     'vehicle_returned' => 'ส่งกลับไปจัดรถใหม่', 'vehicle_depart' => 'รถออกเดินทาง', 'vehicle_return' => 'รถกลับและปิดงาน',
     'car_create' => 'เพิ่มรถ', 'car_update' => 'แก้ไขรถ', 'driver_create' => 'เพิ่มพนักงานขับ', 'driver_update' => 'แก้ไขพนักงานขับ', 'vehicle_export' => 'ส่งออกรายงานรถ',
     'report_export' => 'ส่งออกรายงาน',
-    'backup_create' => 'สำรองข้อมูล', 'backup_download' => 'ดาวน์โหลดไฟล์สำรอง', 'backup_delete' => 'ลบไฟล์สำรอง', 'backup_failed' => 'สำรองข้อมูลไม่สำเร็จ',
+    'backup_create' => 'สำรองข้อมูล', 'backup_direct' => 'สำรองและดาวน์โหลดทันที', 'backup_download' => 'ดาวน์โหลดไฟล์สำรอง', 'backup_delete' => 'ลบไฟล์สำรอง', 'backup_failed' => 'สำรองข้อมูลไม่สำเร็จ',
 ];
 
 /** เหตุการณ์ของระบบจองรถ */
