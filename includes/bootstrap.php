@@ -206,4 +206,5 @@ function time_slots(): array
 
 require __DIR__ . '/audit.php';
 require __DIR__ . '/bookings.php';
+require __DIR__ . '/vehicle.php';
 require __DIR__ . '/layout.php';

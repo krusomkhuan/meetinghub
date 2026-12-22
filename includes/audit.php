@@ -8,6 +8,11 @@ const AUDIT_ACTIONS = [
     'booking_approved' => 'อนุมัติการจอง', 'booking_rejected' => 'ไม่อนุมัติการจอง',
     'room_create' => 'เพิ่มห้อง', 'room_update' => 'แก้ไขห้อง',
     'user_create' => 'เพิ่มผู้ใช้', 'user_update' => 'แก้ไขผู้ใช้', 'user_activate' => 'เปิดใช้งานบัญชี',
+    'permission_update' => 'กำหนดสิทธิ์รถ',
+    'vehicle_request' => 'ขอใช้รถ', 'vehicle_update' => 'แก้ไขคำขอใช้รถ', 'vehicle_cancel' => 'ยกเลิกคำขอใช้รถ',
+    'vehicle_assign' => 'จัดรถ', 'vehicle_change' => 'เปลี่ยนรถหรือคนขับ', 'vehicle_approved' => 'อนุมัติคำขอใช้รถ', 'vehicle_rejected' => 'ไม่อนุมัติคำขอใช้รถ',
+    'vehicle_returned' => 'ส่งกลับไปจัดรถใหม่', 'vehicle_depart' => 'รถออกเดินทาง', 'vehicle_return' => 'รถกลับและปิดงาน',
+    'car_create' => 'เพิ่มรถ', 'car_update' => 'แก้ไขรถ', 'driver_create' => 'เพิ่มพนักงานขับ', 'driver_update' => 'แก้ไขพนักงานขับ', 'vehicle_export' => 'ส่งออกรายงานรถ',
     'report_export' => 'ส่งออกรายงาน',
     'backup_create' => 'สำรองข้อมูล', 'backup_download' => 'ดาวน์โหลดไฟล์สำรอง', 'backup_delete' => 'ลบไฟล์สำรอง', 'backup_failed' => 'สำรองข้อมูลไม่สำเร็จ',
 ];

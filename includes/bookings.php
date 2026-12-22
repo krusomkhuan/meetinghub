@@ -13,9 +13,9 @@ function status_badge(string $status): string
     return '<span class="status status-' . $status . '">' . BOOKING_STATUS[$status] . '</span>';
 }
 
-function notify(int $userId, string $message, string $link): void
+function notify(int $userId, string $message, string $link, string $module = 'room'): void
 {
-    q('INSERT INTO notifications (user_id, message, link) VALUES (?, ?, ?)', [$userId, mb_substr($message, 0, 500), $link]);
+    q('INSERT INTO notifications (user_id, module, message, link) VALUES (?, ?, ?, ?)', [$userId, $module, mb_substr($message, 0, 500), $link]);
 }
 
 function notify_admins(string $message, string $link, int $exceptId = 0): void

@@ -2,7 +2,6 @@
 declare(strict_types=1);
 
 const BACKUP_DIR = __DIR__ . '/../backups/';
-const BACKUP_TABLES = ['users', 'rooms', 'bookings', 'notifications', 'audit_logs'];
 
 /** คืนพาธของไฟล์สำรอง หรือ null ถ้าชื่อไม่ใช่รูปแบบของระบบ (กันการอ้างไฟล์นอกโฟลเดอร์) */
 function backup_path(string $name): ?string
@@ -54,7 +53,9 @@ function backup_create(bool $auto = false): string
         $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
         $write('-- ' . cfg('app_name') . ' backup ' . date('Y-m-d H:i:s') . "\nSET NAMES utf8mb4;\nSET time_zone = '+07:00';\nSET sql_mode = 'NO_AUTO_VALUE_ON_ZERO';\nSET FOREIGN_KEY_CHECKS = 0;\n");
-        foreach (BACKUP_TABLES as $table) {
+        // อ่านรายชื่อตารางจากฐานข้อมูลจริง เพื่อไม่ให้ตารางที่เพิ่มภายหลังตกหล่น
+        $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($tables as $table) {
             $create = $pdo->query("SHOW CREATE TABLE `$table`")->fetch(PDO::FETCH_NUM)[1];
             $write("\nDROP TABLE IF EXISTS `$table`;\n$create;\n");
             foreach ($pdo->query("SELECT * FROM `$table`") as $row) {

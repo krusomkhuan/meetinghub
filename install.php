@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/includes/bootstrap.php';
+require __DIR__ . '/includes/schema.php';
 // ติดตั้งได้จากเครื่องเซิร์ฟเวอร์เท่านั้น และใช้ไม่ได้อีกเมื่อมีผู้ดูแลแล้ว
 if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
     http_response_code(403);
@@ -8,9 +9,7 @@ if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
 try {
     $server = pdo_connect(false);
     $server->exec('CREATE DATABASE IF NOT EXISTS `' . str_replace('`', '', cfg('db_name')) . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-    foreach (array_filter(array_map('trim', explode(';', file_get_contents(__DIR__ . '/database/schema.sql')))) as $sql) {
-        db()->exec($sql);
-    }
+    schema_update();
 } catch (PDOException $ex) {
     error_log('PT Meeting Hub install: ' . $ex->getMessage());
     exit('สร้างฐานข้อมูลไม่ได้ กรุณาเปิด MySQL และตรวจค่าใน config/config.php');
