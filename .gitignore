@@ -1,0 +1,7 @@
+# ค่าเฉพาะเครื่องและรหัสผ่านฐานข้อมูล
+config/config.local.php
+# ไฟล์สำรองมีข้อมูลส่วนบุคคล
+backups/*
+!backups/.htaccess
+*.log
+.claude/

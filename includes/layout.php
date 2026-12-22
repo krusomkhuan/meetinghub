@@ -1,0 +1,94 @@
+<?php
+declare(strict_types=1);
+
+function page_head(string $title, string $active = '', bool $admin = false): void
+{
+    $user = current_user();
+    $unread = $user ? (int) q('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0', [$user['id']])->fetchColumn() : 0;
+    $front = $user ? ['index' => ['', 'ปฏิทินห้อง'], 'book' => ['book.php', 'จองห้อง'], 'my' => ['my.php', 'การจองของฉัน']] : [];
+    $link = fn(string $key, string $path, string $label, string $icon = '') =>
+        '<a class="nav-link' . ($active === $key ? ' active" aria-current="page' : '') . '" href="' . e(url($path)) . '">' . $icon . e($label) . '</a>';
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    ?><!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($title) ?> | <?= e(cfg('app_name')) ?></title>
+<link rel="icon" href="<?= e(url('assets/favicon.ico')) ?>" sizes="32x32">
+<link rel="icon" href="<?= e(url('assets/icon.svg')) ?>" type="image/svg+xml">
+<link rel="apple-touch-icon" href="<?= e(url('assets/apple-touch-icon.png')) ?>">
+<meta name="theme-color" content="#1b2a4e">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="<?= e(url('assets/style.css')) ?>?v=<?= filemtime(__DIR__ . '/../assets/style.css') ?>" rel="stylesheet">
+</head>
+<body class="<?= $admin ? 'is-admin' : '' ?>">
+<nav class="navbar navbar-expand-lg navbar-dark topbar">
+  <div class="container-xl">
+    <a class="navbar-brand" href="<?= e(url($admin ? 'admin/' : '')) ?>">
+      <img src="<?= e(url('assets/icon.svg')) ?>" alt="" width="40" height="40">
+      <span><strong><?= e(cfg('app_name')) ?></strong>
+      <small><?= $admin ? 'หลังบ้านสำหรับผู้ดูแล' : e(cfg('org_name')) ?></small></span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="เปิดเมนู"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <div class="navbar-nav me-auto">
+        <?php if (!$admin) { foreach ($front as $k => [$path, $label]) { echo $link($k, $path, $label); } } ?>
+      </div>
+      <div class="navbar-nav align-items-lg-center">
+      <?php if ($user): ?>
+        <?php if ($user['role'] === 'admin'): ?>
+          <a class="nav-link" href="<?= e(url($admin ? '' : 'admin/')) ?>"><i class="bi bi-arrow-left-right"></i> <?= $admin ? 'ไปหน้าบ้าน' : 'ไปหลังบ้าน' ?></a>
+        <?php endif ?>
+        <a class="nav-link<?= $active === 'notifications' ? ' active' : '' ?>" href="<?= e(url('notifications.php')) ?>"><i class="bi bi-bell"></i> แจ้งเตือน<?= $unread ? ' <span class="badge text-bg-warning">' . $unread . '</span>' : '' ?></a>
+        <a class="nav-link<?= $active === 'profile' ? ' active' : '' ?>" href="<?= e(url('profile.php')) ?>"><i class="bi bi-person"></i> <?= e($user['full_name']) ?></a>
+        <form method="post" action="<?= e(url('logout.php')) ?>"><?= csrf_field() ?><button class="nav-link">ออกจากระบบ</button></form>
+      <?php else: ?>
+        <a class="nav-link" href="<?= e(url('login.php')) ?>">เข้าสู่ระบบ</a>
+      <?php endif ?>
+      </div>
+    </div>
+  </div>
+</nav>
+<div class="container-xl page<?= $admin ? ' admin-grid' : '' ?>">
+<?php if ($admin): $pending = (int) q("SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND start_at > NOW()")->fetchColumn(); ?>
+<aside class="side nav">
+  <?= $link('dashboard', 'admin/', 'ภาพรวม', '<i class="bi bi-grid"></i>') ?>
+  <?= $link('bookings', 'admin/bookings.php', 'คำขอจอง' . ($pending ? " ($pending)" : ''), '<i class="bi bi-calendar-check"></i>') ?>
+  <?= $link('reports', 'admin/reports.php', 'รายงาน', '<i class="bi bi-bar-chart"></i>') ?>
+  <?= $link('rooms', 'admin/rooms.php', 'ห้องประชุม', '<i class="bi bi-door-open"></i>') ?>
+  <?= $link('users', 'admin/users.php', 'ผู้ใช้', '<i class="bi bi-people"></i>') ?>
+  <?= $link('logs', 'admin/logs.php', 'บันทึกการใช้งาน', '<i class="bi bi-clock-history"></i>') ?>
+  <?= $link('backups', 'admin/backups.php', 'สำรองข้อมูล', '<i class="bi bi-database-down"></i>') ?>
+</aside>
+<?php endif ?>
+<main>
+<?php
+    foreach ($_SESSION['flash'] ?? [] as [$type, $message]) {
+        echo '<div class="alert alert-' . e($type) . '" role="status">' . e($message) . '</div>';
+    }
+    unset($_SESSION['flash']);
+}
+
+function page_foot(): void
+{
+    ?>
+</main>
+</div>
+<footer class="container-xl foot"><?= e(cfg('app_title')) ?> <?= e(cfg('org_name')) ?></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="<?= e(url('assets/app.js')) ?>?v=<?= filemtime(__DIR__ . '/../assets/app.js') ?>"></script>
+</body>
+</html>
+<?php
+}
+
+function error_box(?string $error): void
+{
+    if ($error) {
+        echo '<div class="alert alert-danger" role="alert">' . e($error) . '</div>';
+    }
+}

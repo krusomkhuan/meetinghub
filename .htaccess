@@ -1,0 +1,7 @@
+Options -Indexes
+<FilesMatch "(^\.git|\.(md|sql|log)$)">
+    Require all denied
+</FilesMatch>
+
+# กันการเปิดโฟลเดอร์ .git ผ่านเว็บ
+RedirectMatch 404 /\.git(/|$)
