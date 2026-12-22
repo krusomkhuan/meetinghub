@@ -2,7 +2,7 @@
 require __DIR__ . '/includes/bootstrap.php';
 $user = require_login();
 $id = (int) query_param('id');
-$f = ['room_id' => (int) query_param('room'), 'title' => '', 'date' => parse_date(query_param('date'))?->format('Y-m-d') ?? date('Y-m-d'),
+$f = ['room_id' => (int) query_param('room'), 'title' => '', 'date' => parse_date(query_param('date')) ? query_param('date') : date('Y-m-d'),
       'start' => '09:00', 'end' => '10:00', 'attendees' => '', 'note' => ''];
 if ($id) {
     $b = find_booking($id);

@@ -56,7 +56,7 @@ $group = function (callable $key) use ($done, $km): array {
     }
     return $out;
 };
-$hours = fn(int|float $minutes) => rtrim(rtrim(number_format($minutes / 60, 1), '0'), '.');
+$hours = fn(float $minutes) => rtrim(rtrim(number_format($minutes / 60, 1), '0'), '.');
 $table = function (string $label, array $data) use ($hours): void {
     if ($label !== 'เดือน') {
         uasort($data, fn($a, $b) => $b['km'] <=> $a['km']);

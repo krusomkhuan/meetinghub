@@ -23,12 +23,13 @@ $cell = function (array $list, DateTimeImmutable $d): void {
         }
         $starts = $b['start_at'] >= $dayStart;
         $ends = $b['end_at'] <= $dayEnd;
-        $time = match (true) {
-            $starts && $ends => time_range($b),
-            $starts => 'ออก ' . substr($b['start_at'], 11, 5) . ' →',
-            $ends => '→ กลับ ' . substr($b['end_at'], 11, 5),
-            default => '→ ทั้งวัน →',
-        };
+        if ($starts && $ends) {
+            $time = time_range($b);
+        } elseif ($starts) {
+            $time = 'ออก ' . substr($b['start_at'], 11, 5) . ' →';
+        } else {
+            $time = $ends ? '→ กลับ ' . substr($b['end_at'], 11, 5) : '→ ทั้งวัน →';
+        }
         echo '<a href="view.php?id=' . $b['id'] . '" class="chip chip-' . $b['status'] . '" title="' . e(datetime_range($b) . ' ' . $b['destination'] . ' — ' . $b['full_name'] . ' (' . VEHICLE_BOOKING_STATUS[$b['status']] . ')')
             . '"><b>' . $time . '</b>' . e($b['destination']) . '</a>';
     }

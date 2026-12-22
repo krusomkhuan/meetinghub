@@ -2,7 +2,7 @@
 require __DIR__ . '/../includes/bootstrap.php';
 $user = require_login();
 $id = (int) query_param('id');
-$day = parse_date(query_param('date'))?->format('Y-m-d') ?? date('Y-m-d', strtotime('+1 day'));
+$day = parse_date(query_param('date')) ? query_param('date') : date('Y-m-d', strtotime('+1 day'));
 $f = ['destination' => '', 'mission' => '', 'passengers' => '', 'order_no' => '', 'note' => '', 'vehicle_id' => (int) query_param('vehicle'),
       'start_date' => $day, 'start_time' => '08:00', 'end_date' => $day, 'end_time' => '16:30'];
 if ($id) {

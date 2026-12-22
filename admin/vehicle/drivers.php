@@ -11,7 +11,7 @@ if (is_post()) {
     csrf_check();
     $old = $d;
     $d = ['name' => input('name', 150), 'phone' => input('phone', 30), 'license_no' => input('license_no', 50), 'license_expires' => input('license_expires'), 'is_active' => input('is_active') === '1' ? 1 : 0];
-    $expires = $d['license_expires'] === '' ? null : parse_date($d['license_expires'])?->format('Y-m-d');
+    $expires = parse_date($d['license_expires']) ? $d['license_expires'] : null;
     if ($d['name'] === '') {
         $error = 'กรุณากรอกชื่อพนักงานขับ';
     } elseif ($d['license_expires'] !== '' && !$expires) {

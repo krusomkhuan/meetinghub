@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 date_default_timezone_set('Asia/Bangkok');
 mb_internal_encoding('UTF-8');
+require_once __DIR__ . '/polyfill.php';
 $CONFIG = require __DIR__ . '/../config/config.php';
 
 session_name('PTMEETINGHUB');
@@ -14,7 +15,7 @@ session_set_cookie_params([
 ]);
 session_start();
 
-function cfg(string $key): mixed
+function cfg(string $key)
 {
     return $GLOBALS['CONFIG'][$key];
 }
@@ -45,7 +46,7 @@ function app_module(): string
 }
 
 /** ค่าตั้งของระบบที่เปิดอยู่ เช่น ชื่อ โลโก้ แบนเนอร์ */
-function app(string $key): mixed
+function app(string $key)
 {
     $defaults = ['home' => '', 'icon' => 'assets/icon.svg', 'color' => '#1b2a4e'];
     return cfg('modules')[app_module()][$key] ?? $defaults[$key] ?? cfg($key);
@@ -85,7 +86,7 @@ function q(string $sql, array $params = []): PDOStatement
     return $st;
 }
 
-function e(mixed $v): string
+function e($v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 }
@@ -95,13 +96,15 @@ function url(string $path = ''): string
     return cfg('base_url') . '/' . $path;
 }
 
-function redirect(string $path): never
+/** ส่งไปหน้าอื่นและจบการทำงาน */
+function redirect(string $path): void
 {
     header('Location: ' . url($path));
     exit;
 }
 
-function abort(int $code, string $message): never
+/** แสดงข้อความผิดพลาดและจบการทำงาน */
+function abort(int $code, string $message): void
 {
     http_response_code($code);
     page_head('ไม่สามารถดำเนินการได้');
@@ -209,7 +212,8 @@ function parse_date(string $value): ?DateTimeImmutable
     return $d && $d->format('Y-m-d') === $value ? $d : null;
 }
 
-function thai_date(DateTimeInterface|string $date, bool $withDay = false): string
+/** @param DateTimeInterface|string $date */
+function thai_date($date, bool $withDay = false): string
 {
     $months = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     $d = is_string($date) ? new DateTimeImmutable($date) : $date;

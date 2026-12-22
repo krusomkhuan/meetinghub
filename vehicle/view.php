@@ -115,11 +115,11 @@ page_head('คำขอใช้รถ #' . $id);
   <h2><?= $first ? 'จัดรถและพนักงานขับ' : 'เปลี่ยนรถหรือพนักงานขับ' ?></h2>
   <div class="row g-3">
     <div class="col-sm-6"><label class="form-label" for="vehicle_id">รถ</label><select class="form-select" id="vehicle_id" name="vehicle_id" required><option value="">เลือกรถ</option>
-      <?php foreach ($vehicles as $v) { $option((int) $v['id'], $v['name'] . ' ' . $v['plate'] . ' (' . $v['seats'] . ' ที่นั่ง)', match (true) {
-          $v['status'] !== 'available' => VEHICLE_STATUS[$v['status']], $v['seats'] < $b['passengers'] => 'ที่นั่งไม่พอ', in_array($v['id'], $busyVehicles) => 'ไม่ว่าง', default => null }, $selected); } ?></select></div>
+      <?php foreach ($vehicles as $v) { $option((int) $v['id'], $v['name'] . ' ' . $v['plate'] . ' (' . $v['seats'] . ' ที่นั่ง)', $v['status'] !== 'available' ? VEHICLE_STATUS[$v['status']]
+          : ($v['seats'] < $b['passengers'] ? 'ที่นั่งไม่พอ' : (in_array($v['id'], $busyVehicles) ? 'ไม่ว่าง' : null)), $selected); } ?></select></div>
     <div class="col-sm-6"><label class="form-label" for="driver_id">พนักงานขับ</label><select class="form-select" id="driver_id" name="driver_id" required><option value="">เลือกพนักงานขับ</option>
-      <?php foreach ($drivers as $d) { $option((int) $d['id'], $d['name'], match (true) {
-          $d['license_expires'] !== null && $d['license_expires'] < substr($b['end_at'], 0, 10) => 'ใบขับขี่หมดอายุ', in_array($d['id'], $busyDrivers) => 'ไม่ว่าง', default => null }, (int) $b['driver_id']); } ?></select><?php if (!$drivers): ?><div class="sub">ยังไม่มีพนักงานขับ <a href="../admin/vehicle/drivers.php">เพิ่มพนักงานขับ</a></div><?php endif ?></div>
+      <?php foreach ($drivers as $d) { $option((int) $d['id'], $d['name'], $d['license_expires'] !== null && $d['license_expires'] < substr($b['end_at'], 0, 10) ? 'ใบขับขี่หมดอายุ'
+          : (in_array($d['id'], $busyDrivers) ? 'ไม่ว่าง' : null), (int) $b['driver_id']); } ?></select><?php if (!$drivers): ?><div class="sub">ยังไม่มีพนักงานขับ <a href="../admin/vehicle/drivers.php">เพิ่มพนักงานขับ</a></div><?php endif ?></div>
     <div class="col-12"><label class="form-label" for="assign_note"><?= $first ? 'หมายเหตุ (ต้องระบุถ้าไม่อนุมัติ)' : 'เหตุผลที่เปลี่ยน' ?></label><input class="form-control" id="assign_note" name="note" maxlength="500"<?= $first ? '' : ' required' ?>></div>
     <div class="col-12"><button class="btn btn-primary" name="action" value="assign"><?= $first ? 'จัดรถและส่งต่อ' : 'บันทึกการเปลี่ยน' ?></button>
     <?php if ($first && !$isOwner): ?><button class="btn btn-outline-danger" name="action" value="reject" formnovalidate>ไม่อนุมัติ</button><?php endif ?></div>

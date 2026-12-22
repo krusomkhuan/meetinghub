@@ -164,7 +164,11 @@ function vehicle_transaction(callable $work): array
 // ทุกฟังก์ชันล็อกตามลำดับเดียวกัน: คำขอ → รถ → พนักงานขับ
 function lock_vehicle_booking(int $id): array
 {
-    return q('SELECT * FROM vehicle_bookings WHERE id = ? FOR UPDATE', [$id])->fetch() ?: throw new VehicleRuleError('ไม่พบคำขอนี้');
+    $b = q('SELECT * FROM vehicle_bookings WHERE id = ? FOR UPDATE', [$id])->fetch();
+    if (!$b) {
+        throw new VehicleRuleError('ไม่พบคำขอนี้');
+    }
+    return $b;
 }
 
 /** ล็อกรถแล้วตรวจว่าใช้ได้ ที่นั่งพอ และไม่ซ้อนเวลา */

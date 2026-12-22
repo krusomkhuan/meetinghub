@@ -1,5 +1,6 @@
 <?php
 // ถูกเรียกจาก vehicle_test.php: รอถึงเวลาเดียวกันแล้วทำงานพร้อมกัน
+require_once __DIR__ . '/../includes/polyfill.php';
 if (PHP_SAPI !== 'cli' || !str_starts_with((string) getenv('MH_TEST_DB'), 'meetinghub_dev_test_')) { exit(1); }
 require __DIR__ . '/../includes/bootstrap.php';
 [, $at, $action, $uid, $id, $vehicle, $driver] = $argv;

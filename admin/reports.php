@@ -62,7 +62,7 @@ uasort($byRoom, $mostUsed);
 uasort($byDepartment, $mostUsed);
 $byMonth = $group(fn($b) => preg_replace('/^\d+ /', '', thai_date($b['start_at'])));
 
-$hours = fn(int|float $minutes) => rtrim(rtrim(number_format($minutes / 60, 1), '0'), '.');
+$hours = fn(float $minutes) => rtrim(rtrim(number_format($minutes / 60, 1), '0'), '.');
 $totalMinutes = array_sum(array_column($approved, 'minutes'));
 $table = function (string $title, string $label, array $data) use ($hours): void {
     $max = max(array_column($data, 'minutes'));

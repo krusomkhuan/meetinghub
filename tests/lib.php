@@ -1,6 +1,7 @@
 <?php
 // เครื่องมือทดสอบร่วม แต่ละชุดมีฐานข้อมูลชั่วคราวและพอร์ตของตัวเอง จึงรันพร้อมกันได้ (tests/run.sh)
 declare(strict_types=1);
+require_once __DIR__ . '/../includes/polyfill.php';
 if (PHP_SAPI !== 'cli') { exit; }
 define('TEST_DB', 'meetinghub_dev_test_' . basename($argv[0], '_test.php'));
 define('PORT', 8800 + crc32(TEST_DB) % 900);
@@ -21,7 +22,7 @@ function check(string $name, bool $ok, string $info = ''): void
     $ok ? $PASSED++ : $FAILED++;
     if (!$ok) { echo "FAIL  $name" . ($info !== '' ? "  [$info]" : '') . "\n"; }
 }
-function finish(): never
+function finish(): void
 {
     global $FAILED, $PASSED, $root, $server;
     if (isset($server)) { proc_terminate($server); }
@@ -38,7 +39,7 @@ function start_server(): void
 /** เบราว์เซอร์จำลอง หนึ่งตัวต่อหนึ่งผู้ใช้ */
 class Client
 {
-    private CurlHandle $ch;
+    private $ch;
     public int $code = 0;
     public string $to = '';
     public string $body = '';

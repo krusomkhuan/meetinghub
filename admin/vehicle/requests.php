@@ -4,11 +4,12 @@ $user = require_vehicle_admin();
 $tabs = ['todo' => 'รอฉันดำเนินการ'] + VEHICLE_BOOKING_STATUS + ['all' => 'ทั้งหมด'];
 $status = isset($tabs[query_param('status')]) ? query_param('status') : 'todo';
 $page = max(1, (int) query_param('page'));
-[$where, $params] = match ($status) {
-    'todo' => [vehicle_todo_sql($user), []],
-    'all' => ['1', []],
-    default => ['b.status = ?', [$status]],
-};
+[$where, $params] = ['b.status = ?', [$status]];
+if ($status === 'todo') {
+    [$where, $params] = [vehicle_todo_sql($user), []];
+} elseif ($status === 'all') {
+    [$where, $params] = ['1', []];
+}
 $ascending = in_array($status, ['todo', 'pending_assign', 'pending_deputy', 'pending_director', 'approved'], true);
 $rows = q(VEHICLE_BOOKING_SELECT . "WHERE $where ORDER BY b.start_at " . ($ascending ? 'ASC' : 'DESC') . ', b.id LIMIT 51 OFFSET ' . (($page - 1) * 50), $params)->fetchAll();
 $hasMore = count($rows) > 50;
