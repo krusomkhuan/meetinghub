@@ -21,7 +21,7 @@ check('ผู้ดูแลไม่มีลิงก์หลังบ้า�
 $adm->get('admin/vehicle/'); check('ผู้ดูแลที่ไม่มีสิทธิ์เข้าหลังบ้านรถไม่ได้', $adm->code === 403);
 
 /* ผู้ใช้แต่ละบทบาท ผู้ดูแลกำหนดผ่านหน้าผู้ใช้ */
-$roles = ['req' => [], 'req2' => [], 'head' => ['vehicle_head'], 'supply' => ['vehicle_supply'], 'deputy' => ['vehicle_deputy'], 'director' => ['vehicle_director'], 'driver' => ['vehicle_driver'], 'driver2' => ['vehicle_driver']];
+$roles = ['req' => [], 'req2' => [], 'head' => ['vehicle_head'], 'supply' => ['vehicle_supply'], 'deputy' => ['vehicle_deputy'], 'director' => ['vehicle_director']];
 $u = $ids = [];
 foreach ($roles as $name => $permissions) {
     $adm->post('admin/users.php', ['full_name' => "ชื่อ $name", 'username' => $name, 'password' => $pw, 'role' => 'staff', 'status' => 'active', 'department' => 'งานทดสอบ', 'phone' => '0800000000', 'permissions' => $permissions]);
@@ -32,25 +32,29 @@ foreach ($roles as $name => $permissions) {
     $u[$name]->post('login.php', ['username' => $name, 'password' => $pw]);
     check("$name ล็อกอินเข้า CarHub", $u[$name]->to === 'vehicle/', $u[$name]->to);
 }
-check('กำหนดสิทธิ์และบันทึก log', $val('SELECT COUNT(*) FROM user_permissions') === '6' && $val("SELECT COUNT(*) FROM audit_logs WHERE action = 'permission_update'") === '6');
-check('ให้สิทธิ์แล้ว role เดิมไม่เปลี่ยน', $val("SELECT COUNT(*) FROM users WHERE role = 'staff'") === '8');
-$u['req']->post('admin/users.php?id=' . $ids['req'], ['permissions' => ['vehicle_head']], 'vehicle/my.php'); check('ให้สิทธิ์ตัวเองไม่ได้', $u['req']->code === 403 && $val('SELECT COUNT(*) FROM user_permissions') === '6');
+check('กำหนดสิทธิ์และบันทึก log', $val('SELECT COUNT(*) FROM user_permissions') === '4' && $val("SELECT COUNT(*) FROM audit_logs WHERE action = 'permission_update'") === '4');
+check('ให้สิทธิ์แล้ว role เดิมไม่เปลี่ยน', $val("SELECT COUNT(*) FROM users WHERE role = 'staff'") === '6');
+$u['req']->post('admin/users.php?id=' . $ids['req'], ['permissions' => ['vehicle_head']], 'vehicle/my.php'); check('ให้สิทธิ์ตัวเองไม่ได้', $u['req']->code === 403 && $val('SELECT COUNT(*) FROM user_permissions') === '4');
 
 /* สิทธิ์เข้าหน้าหลังบ้าน */
 $allow = ['index.php' => ['head', 'supply', 'deputy', 'director'], 'requests.php?status=all' => ['head', 'supply', 'deputy', 'director'], 'reports.php' => ['head', 'supply', 'deputy', 'director'], 'reports.php?export=csv' => ['head', 'supply', 'deputy', 'director'],
           'trips.php' => ['head', 'supply'], 'vehicles.php' => ['head', 'supply'], 'drivers.php' => ['head', 'supply']];
 foreach ($allow as $page => $who) { foreach ($roles as $name => $_) { $u[$name]->get("admin/vehicle/$page"); $want = in_array($name, $who, true) ? 200 : 403; check("$name เปิด $page ได้ $want", $u[$name]->code === $want, (string) $u[$name]->code); } }
 foreach (['head', 'director'] as $name) { foreach (['admin/', 'admin/bookings.php', 'admin/users.php', 'admin/backups.php'] as $page) { $u[$name]->get($page); check("$name เข้า $page ไม่ได้", $u[$name]->code === 403); } }
-foreach ($roles as $name => $_) { $u[$name]->get('vehicle/jobs.php'); check("$name หน้างานขับ", $u[$name]->code === (str_starts_with($name, 'driver') ? 200 : 403)); }
 
 /* รถและพนักงานขับ */
 $car = fn(Client $cl, array $x, string $id = '') => $cl->post('admin/vehicle/vehicles.php' . $id, $x + ['name' => 'รถตู้', 'plate' => 'นข 1', 'type' => 'รถตู้', 'seats' => 12, 'odometer' => 1000, 'odometer_was' => 0, 'status' => 'available', 'note' => '']);
 $car($u['supply'], []); $car($u['head'], ['name' => 'กระบะ', 'plate' => 'บล 2', 'seats' => 4]);
 check('เพิ่มรถ', $val('SELECT COUNT(*) FROM vehicles') === '2');
 $car($u['supply'], []); check('ทะเบียนซ้ำไม่ได้', $has($u['supply'], 'ทะเบียนนี้มีในระบบแล้ว') && $val('SELECT COUNT(*) FROM vehicles') === '2');
-foreach (['driver', 'driver2'] as $n) { $u['supply']->post('admin/vehicle/drivers.php', ['user_id' => $ids[$n], 'license_no' => '', 'license_expires' => '', 'is_active' => 1]); }
-$u['supply']->post('admin/vehicle/drivers.php', ['user_id' => $ids['req'], 'is_active' => 1], 'vehicle/my.php');
-check('เพิ่มเฉพาะผู้มีสิทธิ์พนักงานขับ', $val('SELECT COUNT(*) FROM drivers') === '2');
+$drv = fn(string $who, array $x, string $id = '') => $u[$who]->post('admin/vehicle/drivers.php' . $id, $x + ['name' => 'สมชาย ขับดี', 'phone' => '0811111111', 'license_no' => 'LIC-SECRET', 'license_expires' => '', 'is_active' => 1], 'vehicle/my.php');
+$drv('supply', []); $drv('head', ['name' => 'สมหญิง', 'phone' => '']);
+check('เพิ่มพนักงานขับโดยไม่ต้องมีบัญชี', $val('SELECT COUNT(*) FROM drivers') === '2' && $val('SELECT COUNT(*) FROM users') === '7');
+$drv('supply', []); check('เพิ่มซ้ำไม่ได้', $has($u['supply'], 'มีชื่อและเบอร์โทรนี้แล้ว') && $val('SELECT COUNT(*) FROM drivers') === '2');
+$drv('supply', ['name' => '']); check('ต้องมีชื่อ', $has($u['supply'], 'กรุณากรอกชื่อ'));
+$drv('deputy', ['name' => 'แอบเพิ่ม']); check('รองฯ เพิ่มคนขับไม่ได้', $u['deputy']->code === 403 && $val('SELECT COUNT(*) FROM drivers') === '2');
+$drv('supply', ['phone' => '0822222222'], '?id=1'); check('แก้ไขพนักงานขับ', $val('SELECT phone FROM drivers WHERE id = 1') === '0822222222');
+check('log ไม่เก็บเลขใบขับขี่', $val("SELECT COUNT(*) FROM audit_logs WHERE detail LIKE '%LIC-SECRET%'") === '0' && $val("SELECT COUNT(*) FROM audit_logs WHERE action LIKE 'driver%'") === '3');
 
 /* ครบวงจร */
 $d = fn(int $n) => date('Y-m-d', strtotime("+$n days"));
@@ -58,33 +62,35 @@ $ask = function (string $who, array $x = []) use ($u, $d) { $u[$who]->post('vehi
 check('ขอใช้รถข้ามวันโดยเว้นคันว่าง', $ask('req') === 'vehicle/view.php?id=1', $u['req']->to);
 $st = fn(int $id = 1) => $val("SELECT status FROM vehicle_bookings WHERE id = $id");
 $act = fn(string $who, array $x, int $id = 1) => $u[$who]->post("vehicle/view.php?id=$id", $x, 'vehicle/my.php');
-foreach (['req', 'req2', 'deputy', 'director', 'driver'] as $n) { $act($n, ['action' => 'assign', 'vehicle_id' => 1, 'driver_id' => 1]); }
+foreach (['req', 'req2', 'deputy', 'director'] as $n) { $act($n, ['action' => 'assign', 'vehicle_id' => 1, 'driver_id' => 1]); }
 check('ผู้ไม่มีสิทธิ์จัดรถไม่ได้', $st() === 'pending_assign');
 $u['req2']->get('vehicle/view.php?id=1'); check('ผู้อื่นไม่เห็นภารกิจและเบอร์โทร', $u['req2']->code === 200 && !$has($u['req2'], 'ภารกิจลับเฉพาะ') && !$has($u['req2'], '0800000000'));
 check('ข้อความผู้ใช้ถูก escape', !$has($u['req2'], '<b>x</b>'));
 $u['supply']->get('vehicle/view.php?id=1'); check('งานพัสดุเห็นแบบฟอร์มจัดรถ', $has($u['supply'], 'จัดรถและส่งต่อ') && $has($u['supply'], 'ภารกิจลับเฉพาะ'));
+$act('supply', ['action' => 'assign', 'vehicle_id' => 1, 'driver_id' => '']); check('ไม่ระบุคนขับส่งต่อไม่ได้', $st() === 'pending_assign');
 $act('supply', ['action' => 'assign', 'vehicle_id' => 1, 'driver_id' => 1]); check('งานพัสดุจัดรถ', $st() === 'pending_deputy');
 $act('head', ['action' => 'assign', 'vehicle_id' => 2, 'driver_id' => 1, 'note' => 'สลับคัน']); check('หัวหน้ายานพาหนะเปลี่ยนรถ', $st() === 'pending_deputy' && $val('SELECT vehicle_id FROM vehicle_bookings WHERE id=1') === '2');
-foreach (['req', 'head', 'supply', 'director', 'driver'] as $n) { $act($n, ['action' => 'approve']); } check('ขั้นรองฯ เฉพาะรองฯ', $st() === 'pending_deputy');
+foreach (['req', 'head', 'supply', 'director'] as $n) { $act($n, ['action' => 'approve']); } check('ขั้นรองฯ เฉพาะรองฯ', $st() === 'pending_deputy');
 $act('deputy', ['action' => 'approve']); check('รองฯ เห็นชอบ', $st() === 'pending_director');
 $act('deputy', ['action' => 'approve']); check('รองฯ อนุมัติแทน ผอ. ไม่ได้', $st() === 'pending_director');
 $act('director', ['action' => 'approve']); check('ผอ. อนุมัติ', $st() === 'approved');
+check('แจ้งงานพัสดุพร้อมชื่อและเบอร์คนขับ', $val("SELECT COUNT(*) FROM notifications WHERE user_id = {$ids['supply']} AND message LIKE '%แจ้งคนขับ สมชาย ขับดี โทร 0822222222%'") === '1');
+$u['req']->get('vehicle/view.php?id=1'); check('ผู้ขอเห็นชื่อและเบอร์คนขับ', $has($u['req'], 'สมชาย ขับดี โทร 0822222222'));
 $u['req2']->get('vehicle/?date=' . $d(2)); check('ปฏิทินแสดงวันกลางของการเดินทางข้ามวัน', $has($u['req2'], '→ ทั้งวัน →'));
 $ask('req2', ['vehicle_id' => 2, 'start_date' => $d(2), 'end_date' => $d(2), 'start_time' => '08:00', 'end_time' => '10:00']); check('ขอคันที่ไม่ว่างไม่ได้', $has($u['req2'], 'มีการใช้งานแล้ว') && $has($u['req2'], 'ภารกิจลับเฉพาะ'));
 $u['req']->post('vehicle/request.php?id=1', ['destination' => 'แก้'], 'vehicle/my.php'); check('แก้คำขอหลังจัดรถไม่ได้', $u['req']->code === 403);
 $car($u['supply'], ['name' => 'กระบะ', 'plate' => 'บล 2', 'seats' => 4, 'odometer_was' => 1000, 'status' => 'repair'], '?id=2');
 $u['supply']->get('admin/vehicle/vehicles.php?id=2'); check('ส่งซ่อมแล้วเตือนรายการที่ค้าง', $has($u['supply'], 'กรุณาเปลี่ยนรถให้รายการเหล่านั้น') && $has($u['supply'], 'รายการที่จัดรถคันนี้ไว้'));
 $act('head', ['action' => 'assign', 'vehicle_id' => 1, 'driver_id' => 1, 'note' => 'รถเสีย']); check('เปลี่ยนรถหลังอนุมัติ', $st() === 'approved' && $val('SELECT vehicle_id FROM vehicle_bookings WHERE id=1') === '1');
-check('แจ้งผู้ขอ รองฯ ผอ. คนขับ เมื่อเปลี่ยนรถ', $val("SELECT COUNT(DISTINCT user_id) FROM notifications WHERE message LIKE 'เปลี่ยนรถ%' AND user_id IN ({$ids['req']},{$ids['deputy']},{$ids['director']},{$ids['driver']})") === '4');
+check('แจ้งผู้ขอ รองฯ ผอ. เมื่อเปลี่ยนรถ', $val("SELECT COUNT(DISTINCT user_id) FROM notifications WHERE message LIKE 'เปลี่ยนรถ%' AND user_id IN ({$ids['req']},{$ids['deputy']},{$ids['director']})") === '3');
 /* เดินทาง */
 $db->exec("UPDATE vehicle_bookings SET start_at = NOW() - INTERVAL 1 HOUR WHERE id = 1");
 $go = ['action' => 'depart', 'odometer' => 1000, 'date' => date('Y-m-d'), 'time' => date('H:i')];
-foreach (['req', 'driver2', 'deputy'] as $n) { $act($n, $go); } check('เฉพาะคนขับของงานหรือผู้ดูแลรถบันทึกออกได้', $st() === 'approved');
-$act('driver', ['odometer' => 'abc'] + $go); check('เลขไมล์ต้องเป็นตัวเลข', $st() === 'approved');
-$u['driver']->get('vehicle/jobs.php'); check('คนขับเห็นงาน', $has($u['driver'], 'บันทึกออก'));
-$act('driver', $go); check('บันทึกออก', $st() === 'in_use');
+foreach (['req', 'deputy', 'director'] as $n) { $act($n, $go); } check('เฉพาะผู้ดูแลรถบันทึกออกได้', $st() === 'approved');
+$act('supply', ['odometer' => 'abc'] + $go); check('เลขไมล์ต้องเป็นตัวเลข', $st() === 'approved');
+$act('supply', $go); check('บันทึกออก', $st() === 'in_use');
 $u['supply']->get('admin/vehicle/trips.php'); check('หน้าบันทึกการเดินทาง', $has($u['supply'], 'ปิดงาน'));
-$act('driver', ['action' => 'return', 'odometer' => 1234, 'date' => date('Y-m-d'), 'time' => date('H:i'), 'note' => '=1+1']); check('ปิดงานและอัปเดตเลขไมล์', $st() === 'completed' && $val('SELECT odometer FROM vehicles WHERE id=1') === '1234');
+$act('head', ['action' => 'return', 'odometer' => 1234, 'date' => date('Y-m-d'), 'time' => date('H:i'), 'note' => '=1+1']); check('ปิดงานและอัปเดตเลขไมล์', $st() === 'completed' && $val('SELECT odometer FROM vehicles WHERE id=1') === '1234');
 $car($u['supply'], ['odometer_was' => 1000, 'note' => 'แก้'], '?id=1'); check('แก้รถจากหน้าที่เปิดค้างไม่ทับเลขไมล์ใหม่', $val('SELECT odometer FROM vehicles WHERE id=1') === '1234');
 /* รายงาน */
 $db->exec("UPDATE vehicle_trips SET left_at = NOW() - INTERVAL 90 MINUTE");

@@ -49,15 +49,15 @@ if (is_post()) {
 }
 $isOwner = (int) $b['user_id'] === (int) $user['id'];
 $isStaff = has_permission($user, ...VEHICLE_STAFF);
-$full = $isOwner || (int) $b['driver_user_id'] === (int) $user['id'] || has_permission($user, ...VEHICLE_BACKOFFICE);
+$full = $isOwner || has_permission($user, ...VEHICLE_BACKOFFICE);
 $upcoming = $b['start_at'] > date('Y-m-d H:i:s');
 $first = $b['status'] === 'pending_assign';
 $canAssign = $isStaff && ($first ? $upcoming : in_array($b['status'], ['pending_deputy', 'pending_director', 'approved'], true) && $b['end_at'] > date('Y-m-d H:i:s'));
 $canDecide = isset(VEHICLE_STEPS[$b['status']]) && $upcoming && !$isOwner && has_permission($user, VEHICLE_STEPS[$b['status']][1]);
-$canTrip = in_array($b['status'], ['approved', 'in_use'], true) && can_record_trip($b, $user);
+$canTrip = in_array($b['status'], ['approved', 'in_use'], true) && can_record_trip($user);
 $trip = q('SELECT * FROM vehicle_trips WHERE booking_id = ?', [$id])->fetch();
-$steps = q('SELECT a.*, u.full_name, v.name AS vehicle_name, v.plate, du.full_name AS driver_name FROM vehicle_approvals a JOIN users u ON u.id = a.user_id
-            LEFT JOIN vehicles v ON v.id = a.vehicle_id LEFT JOIN drivers d ON d.id = a.driver_id LEFT JOIN users du ON du.id = d.user_id WHERE a.booking_id = ? ORDER BY a.id', [$id])->fetchAll();
+$steps = q('SELECT a.*, u.full_name, v.name AS vehicle_name, v.plate, d.name AS driver_name FROM vehicle_approvals a JOIN users u ON u.id = a.user_id
+            LEFT JOIN vehicles v ON v.id = a.vehicle_id LEFT JOIN drivers d ON d.id = a.driver_id WHERE a.booking_id = ? ORDER BY a.id', [$id])->fetchAll();
 page_head('คำขอใช้รถ #' . $id);
 ?>
 <div class="narrow">
@@ -78,7 +78,7 @@ page_head('คำขอใช้รถ #' . $id);
   <?php if ($trip && $full): ?>
     <dt>ออกเดินทาง</dt><dd><?= thai_date($trip['left_at']) ?> <?= substr($trip['left_at'], 11, 5) ?> น. เลขไมล์ <?= number_format($trip['odometer_out']) ?></dd>
     <?php if ($trip['returned_at']): ?><dt>กลับถึง</dt><dd><?= thai_date($trip['returned_at']) ?> <?= substr($trip['returned_at'], 11, 5) ?> น. เลขไมล์ <?= number_format($trip['odometer_in']) ?> (<?= number_format($trip['odometer_in'] - $trip['odometer_out']) ?> กม.)</dd><?php endif ?>
-    <?php if ($trip['note'] !== ''): ?><dt>บันทึกคนขับ</dt><dd><?= e($trip['note']) ?></dd><?php endif ?>
+    <?php if ($trip['note'] !== ''): ?><dt>บันทึกหลังเดินทาง</dt><dd><?= e($trip['note']) ?></dd><?php endif ?>
   <?php endif ?>
 </dl></div>
 <?php if ($canDecide): ?>
@@ -106,7 +106,7 @@ page_head('คำขอใช้รถ #' . $id);
     $busyVehicles = $busy('vehicle_id');
     $busyDrivers = $busy('driver_id');
     $vehicles = q("SELECT * FROM vehicles WHERE status <> 'retired' ORDER BY name, plate")->fetchAll();
-    $drivers = q('SELECT d.*, u.full_name FROM drivers d JOIN users u ON u.id = d.user_id WHERE ' . DRIVER_READY_SQL . ' ORDER BY u.full_name')->fetchAll();
+    $drivers = q('SELECT * FROM drivers WHERE is_active = 1 ORDER BY name')->fetchAll();
     $selected = (int) ($b['vehicle_id'] ?? $b['preferred_vehicle_id']);
     $option = function (int $value, string $label, ?string $problem, int $current): void {
         echo '<option value="' . $value . '"' . ($problem ? ' disabled' : ($value === $current ? ' selected' : '')) . '>' . e($label . ($problem ? ' — ' . $problem : '')) . '</option>';
@@ -118,8 +118,8 @@ page_head('คำขอใช้รถ #' . $id);
       <?php foreach ($vehicles as $v) { $option((int) $v['id'], $v['name'] . ' ' . $v['plate'] . ' (' . $v['seats'] . ' ที่นั่ง)', match (true) {
           $v['status'] !== 'available' => VEHICLE_STATUS[$v['status']], $v['seats'] < $b['passengers'] => 'ที่นั่งไม่พอ', in_array($v['id'], $busyVehicles) => 'ไม่ว่าง', default => null }, $selected); } ?></select></div>
     <div class="col-sm-6"><label class="form-label" for="driver_id">พนักงานขับ</label><select class="form-select" id="driver_id" name="driver_id" required><option value="">เลือกพนักงานขับ</option>
-      <?php foreach ($drivers as $d) { $option((int) $d['id'], $d['full_name'], match (true) {
-          $d['license_expires'] !== null && $d['license_expires'] < substr($b['end_at'], 0, 10) => 'ใบขับขี่หมดอายุ', in_array($d['id'], $busyDrivers) => 'ไม่ว่าง', default => null }, (int) $b['driver_id']); } ?></select></div>
+      <?php foreach ($drivers as $d) { $option((int) $d['id'], $d['name'], match (true) {
+          $d['license_expires'] !== null && $d['license_expires'] < substr($b['end_at'], 0, 10) => 'ใบขับขี่หมดอายุ', in_array($d['id'], $busyDrivers) => 'ไม่ว่าง', default => null }, (int) $b['driver_id']); } ?></select><?php if (!$drivers): ?><div class="sub">ยังไม่มีพนักงานขับ <a href="../admin/vehicle/drivers.php">เพิ่มพนักงานขับ</a></div><?php endif ?></div>
     <div class="col-12"><label class="form-label" for="assign_note"><?= $first ? 'หมายเหตุ (ต้องระบุถ้าไม่อนุมัติ)' : 'เหตุผลที่เปลี่ยน' ?></label><input class="form-control" id="assign_note" name="note" maxlength="500"<?= $first ? '' : ' required' ?>></div>
     <div class="col-12"><button class="btn btn-primary" name="action" value="assign"><?= $first ? 'จัดรถและส่งต่อ' : 'บันทึกการเปลี่ยน' ?></button>
     <?php if ($first && !$isOwner): ?><button class="btn btn-outline-danger" name="action" value="reject" formnovalidate>ไม่อนุมัติ</button><?php endif ?></div>

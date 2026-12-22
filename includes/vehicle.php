@@ -20,7 +20,6 @@ const VEHICLE_PERMISSIONS = [
     'vehicle_supply'   => 'เจ้าหน้าที่งานพัสดุ',
     'vehicle_deputy'   => 'รองผู้อำนวยการ (เห็นชอบ)',
     'vehicle_director' => 'ผู้อำนวยการ (อนุมัติ)',
-    'vehicle_driver'   => 'พนักงานขับรถ',
 ];
 const VEHICLE_STAFF = ['vehicle_head', 'vehicle_supply'];                                   // จัดรถและดูแลรถได้
 const VEHICLE_BACKOFFICE = [...VEHICLE_STAFF, 'vehicle_deputy', 'vehicle_director'];        // เข้าหลังบ้านรถได้
@@ -107,17 +106,14 @@ function vehicle_label(array $b): string
 }
 
 const VEHICLE_BOOKING_SELECT = 'SELECT b.*, u.full_name, u.department, u.phone, v.name AS vehicle_name, v.plate, p.name AS preferred_name, p.plate AS preferred_plate,
-    du.full_name AS driver_name, du.phone AS driver_phone, d.user_id AS driver_user_id
+    d.name AS driver_name, d.phone AS driver_phone
     FROM vehicle_bookings b JOIN users u ON u.id = b.user_id LEFT JOIN vehicles v ON v.id = b.vehicle_id LEFT JOIN vehicles p ON p.id = b.preferred_vehicle_id
-    LEFT JOIN drivers d ON d.id = b.driver_id LEFT JOIN users du ON du.id = d.user_id ';
+    LEFT JOIN drivers d ON d.id = b.driver_id ';
 
 function find_vehicle_booking(int $id): ?array
 {
     return q(VEHICLE_BOOKING_SELECT . 'WHERE b.id = ?', [$id])->fetch() ?: null;
 }
-
-/** พนักงานขับที่ใช้งานได้: เปิดใช้อยู่ บัญชีใช้งานได้ และยังมีสิทธิ์พนักงานขับ */
-const DRIVER_READY_SQL = "d.is_active = 1 AND u.status = 'active' AND EXISTS (SELECT 1 FROM user_permissions x WHERE x.user_id = d.user_id AND x.permission = 'vehicle_driver')";
 
 function parse_datetime(string $date, string $time): ?string
 {
@@ -180,15 +176,15 @@ function lock_free_vehicle(int $vehicleId, array $b): array
 
 function lock_free_driver(int $driverId, array $b): array
 {
-    $d = q('SELECT d.*, u.full_name FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.id = ? AND ' . DRIVER_READY_SQL . ' FOR UPDATE', [$driverId])->fetch();
+    $d = q('SELECT * FROM drivers WHERE id = ? AND is_active = 1 FOR UPDATE', [$driverId])->fetch();
     if (!$d) {
         throw new VehicleRuleError('กรุณาเลือกพนักงานขับที่พร้อมปฏิบัติงาน');
     }
     if ($d['license_expires'] !== null && $d['license_expires'] < substr($b['end_at'], 0, 10)) {
-        throw new VehicleRuleError('ใบขับขี่ของ ' . $d['full_name'] . ' หมดอายุก่อนสิ้นสุดการเดินทาง');
+        throw new VehicleRuleError('ใบขับขี่ของ ' . $d['name'] . ' หมดอายุก่อนสิ้นสุดการเดินทาง');
     }
     if ($clash = vehicle_clash('driver_id', $driverId, $b)) {
-        throw new VehicleRuleError($d['full_name'] . ' มีงานขับแล้วช่วง ' . datetime_range($clash));
+        throw new VehicleRuleError($d['name'] . ' มีงานขับแล้วช่วง ' . datetime_range($clash));
     }
     return $d;
 }
@@ -278,15 +274,14 @@ function assign_vehicle(array $user, int $id, int $vehicleId, int $driverId, str
         $d = lock_free_driver($driverId, $b);
         q('UPDATE vehicle_bookings SET vehicle_id = ?, driver_id = ?, status = ? WHERE id = ?', [$vehicleId, $driverId, $first ? 'pending_deputy' : $b['status'], $id]);
         log_vehicle_step($id, $first ? 'assign' : 'change', $first ? 'approved' : 'changed', $user, $vehicleId, $driverId, $note);
-        $text = vehicle_label($b) . ' ' . $v['name'] . ' ' . $v['plate'] . ' คนขับ ' . $d['full_name'];
+        $text = vehicle_label($b) . ' ' . $v['name'] . ' ' . $v['plate'] . ' คนขับ ' . $d['name'];
         $link = 'vehicle/view.php?id=' . $id;
         audit($first ? 'vehicle_assign' : 'vehicle_change', $text . ($note !== '' ? ' หมายเหตุ: ' . $note : ''), $user);
         if ($first) {
             notify_permission(['vehicle_deputy'], 'คำขอใช้รถรอเห็นชอบ: ' . $text, $link);
         } else {
-            // แจ้งผู้ขอ ผู้ที่อนุมัติไปแล้ว และคนขับทั้งเดิมและใหม่
-            $ids = q("SELECT user_id FROM vehicle_approvals WHERE booking_id = ? AND step IN ('deputy','director') AND decision = 'approved'
-                      UNION SELECT user_id FROM drivers WHERE id IN (?, ?)", [$id, $b['driver_id'], $driverId])->fetchAll(PDO::FETCH_COLUMN);
+            // แจ้งผู้ขอและผู้ที่อนุมัติไปแล้ว
+            $ids = q("SELECT DISTINCT user_id FROM vehicle_approvals WHERE booking_id = ? AND step IN ('deputy','director') AND decision = 'approved'", [$id])->fetchAll(PDO::FETCH_COLUMN);
             foreach (array_unique([(int) $b['user_id'], ...array_map('intval', $ids)]) as $uid) {
                 notify($uid, 'เปลี่ยนรถหรือคนขับ: ' . $text, $link, 'vehicle');
             }
@@ -350,10 +345,8 @@ function decide_vehicle(array $user, int $id, bool $approve, string $note = ''):
         audit('vehicle_approved', $label . ' ขั้น' . VEHICLE_STEP_LABEL[$step] . ($note !== '' ? ' หมายเหตุ: ' . $note : ''), $user);
         if ($next === 'approved') {
             notify((int) $b['user_id'], 'อนุมัติคำขอใช้รถแล้ว: ' . $label, $link, 'vehicle');
-            if ((int) $driver['user_id'] !== (int) $b['user_id']) {
-                notify((int) $driver['user_id'], 'งานขับรถใหม่: ' . $label, $link, 'vehicle');
-            }
-            notify_permission(VEHICLE_STAFF, 'อนุมัติแล้ว เตรียมรถ: ' . $label, $link, (int) $user['id']);
+            // คนขับไม่ได้ใช้ระบบ ผู้ดูแลรถจึงต้องแจ้งเอง
+            notify_permission(VEHICLE_STAFF, 'อนุมัติแล้ว เตรียมรถและแจ้งคนขับ ' . $driver['name'] . ($driver['phone'] !== '' ? ' โทร ' . $driver['phone'] : '') . ': ' . $label, $link, (int) $user['id']);
         } else {
             notify_permission(['vehicle_director'], 'คำขอใช้รถรออนุมัติ: ' . $label, $link);
         }
@@ -379,13 +372,9 @@ function cancel_vehicle_booking(array $user, int $id): array
         audit('vehicle_cancel', vehicle_label($b), $user);
         $text = 'ยกเลิกคำขอใช้รถ: ' . vehicle_label($b);
         $link = 'vehicle/view.php?id=' . $id;
-        $driver = $b['driver_id'] ? (int) q('SELECT user_id FROM drivers WHERE id = ?', [$b['driver_id']])->fetchColumn() : 0;
-        foreach (array_unique([(int) $b['user_id'], $driver]) as $uid) {
-            if ($uid && $uid !== (int) $user['id'] && ($uid !== $driver || $uid === (int) $b['user_id'] || $b['status'] === 'approved')) {
-                notify($uid, $text, $link, 'vehicle');
-            }
-        }
-        if ((int) $b['user_id'] === (int) $user['id']) {
+        if ((int) $b['user_id'] !== (int) $user['id']) {
+            notify((int) $b['user_id'], $text, $link, 'vehicle');
+        } else {
             notify_permission(VEHICLE_STAFF, $text, $link, (int) $user['id']);
         }
         return $id;
@@ -394,18 +383,18 @@ function cancel_vehicle_booking(array $user, int $id): array
 
 /* ---------- บันทึกการเดินทาง ---------- */
 
-function can_record_trip(array $b, array $user): bool
+/** พนักงานขับไม่ได้เข้าระบบ งานพัสดุหรือหัวหน้ายานพาหนะบันทึกแทน */
+function can_record_trip(array $user): bool
 {
-    return has_permission($user, ...VEHICLE_STAFF)
-        || ($b['driver_id'] && has_permission($user, 'vehicle_driver') && (int) q('SELECT user_id FROM drivers WHERE id = ?', [$b['driver_id']])->fetchColumn() === (int) $user['id']);
+    return has_permission($user, ...VEHICLE_STAFF);
 }
 
 function start_trip(array $user, int $id, int $odometer, ?string $leftAt): array
 {
     return vehicle_transaction(function () use ($user, $id, $odometer, $leftAt) {
         $b = lock_vehicle_booking($id);
-        if ($b['status'] !== 'approved' || !can_record_trip($b, $user)) {
-            throw new VehicleRuleError('บันทึกออกเดินทางไม่ได้ คำขอต้องอนุมัติแล้ว และคุณต้องเป็นคนขับหรือผู้ดูแลรถ');
+        if ($b['status'] !== 'approved' || !can_record_trip($user)) {
+            throw new VehicleRuleError('บันทึกออกเดินทางไม่ได้ คำขอต้องอนุมัติแล้ว และผู้บันทึกต้องเป็นงานพัสดุหรือหัวหน้ายานพาหนะ');
         }
         $v = q('SELECT * FROM vehicles WHERE id = ? FOR UPDATE', [$b['vehicle_id']])->fetch();
         q('SELECT id FROM drivers WHERE id = ? FOR UPDATE', [$b['driver_id']]);
@@ -435,8 +424,8 @@ function finish_trip(array $user, int $id, int $odometer, ?string $returnedAt, s
 {
     return vehicle_transaction(function () use ($user, $id, $odometer, $returnedAt, $note) {
         $b = lock_vehicle_booking($id);
-        if ($b['status'] !== 'in_use' || !can_record_trip($b, $user)) {
-            throw new VehicleRuleError('ปิดงานไม่ได้ ต้องเป็นรายการที่กำลังเดินทาง และคุณต้องเป็นคนขับหรือผู้ดูแลรถ');
+        if ($b['status'] !== 'in_use' || !can_record_trip($user)) {
+            throw new VehicleRuleError('ปิดงานไม่ได้ ต้องเป็นรายการที่กำลังเดินทาง และผู้บันทึกต้องเป็นงานพัสดุหรือหัวหน้ายานพาหนะ');
         }
         q('SELECT id FROM vehicles WHERE id = ? FOR UPDATE', [$b['vehicle_id']]);
         $t = q('SELECT * FROM vehicle_trips WHERE booking_id = ? FOR UPDATE', [$id])->fetch();

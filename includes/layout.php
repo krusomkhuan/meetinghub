@@ -9,8 +9,7 @@ function page_head(string $title, string $active = '', bool $admin = false): voi
     $front = $user && $module === 'room' ? ['index' => ['', 'ปฏิทินห้อง'], 'book' => ['book.php', 'จองห้อง'], 'my' => ['my.php', 'การจองของฉัน']] : [];
     $canAdmin = $user && $module === 'room' && $user['role'] === 'admin';
     if ($user && $module === 'vehicle') {
-        $front = ['index' => ['vehicle/', 'ปฏิทินรถ'], 'request' => ['vehicle/request.php', 'ขอใช้รถ'], 'my' => ['vehicle/my.php', 'คำขอของฉัน']]
-            + (has_permission($user, 'vehicle_driver') ? ['jobs' => ['vehicle/jobs.php', 'งานขับของฉัน']] : []);
+        $front = ['index' => ['vehicle/', 'ปฏิทินรถ'], 'request' => ['vehicle/request.php', 'ขอใช้รถ'], 'my' => ['vehicle/my.php', 'คำขอของฉัน']];
         $canAdmin = has_permission($user, ...VEHICLE_BACKOFFICE);
     }
     $adminPath = $module === 'vehicle' ? 'admin/vehicle/' : 'admin/';

@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS user_permissions (
   user_id INT UNSIGNED NOT NULL,
-  permission ENUM('vehicle_head','vehicle_supply','vehicle_deputy','vehicle_director','vehicle_driver') NOT NULL,
+  permission ENUM('vehicle_head','vehicle_supply','vehicle_deputy','vehicle_director') NOT NULL,
   granted_by INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, permission),
@@ -23,12 +23,13 @@ CREATE TABLE IF NOT EXISTS vehicles (
 
 CREATE TABLE IF NOT EXISTS drivers (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user_id INT UNSIGNED NOT NULL UNIQUE,
+  name VARCHAR(150) NOT NULL,
+  phone VARCHAR(30) NOT NULL DEFAULT '',
   license_no VARCHAR(50) NOT NULL DEFAULT '',
   license_expires DATE NULL,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_driver_user FOREIGN KEY (user_id) REFERENCES users(id)
+  UNIQUE KEY uq_driver (name, phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS vehicle_bookings (

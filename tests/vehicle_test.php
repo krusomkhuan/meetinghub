@@ -43,6 +43,7 @@ check('เลือกคันที่ถูกกันแล้วไม่�
 check('คนละคันคนละคนขับได้', assign_vehicle($u[3], $b, 2, 2)[1] === null);
 [$c2] = $ask(2, 7, '22:30', 8, '08:00'); check('เวลาติดกันจัดได้', assign_vehicle($u[4], $c2, 1, 1)[1] === null);
 check('แก้คำขอหลังจัดรถไม่ได้', $err(save_vehicle_request($u[1], ['destination' => 'x', 'mission' => 'x', 'passengers' => 1, 'order_no' => '', 'note' => '', 'vehicle_id' => 0, 'start_date' => $day(5), 'start_time' => '08:00', 'end_date' => $day(5), 'end_time' => '09:00'], $a), 'แก้ไขไม่ได้'));
+check('ไม่ระบุคนขับ จัดรถไม่ได้', (function () use ($ask, $u, $err) { [$x] = $ask(1, 28, '08:00', 28, '10:00'); return $err(assign_vehicle($u[4], $x, 1, 0), 'พนักงานขับ'); })());
 /* อนุมัติ */
 check('ผอ. ข้ามขั้นไม่ได้เมื่อไม่มีสิทธิ์รองฯ', $err(decide_vehicle($u[3], $a, true), 'ไม่มีสิทธิ์'));
 check('ผู้ดูแลระบบอนุมัติไม่ได้', $err(decide_vehicle($u[9], $a, true), 'ไม่มีสิทธิ์'));
@@ -72,16 +73,16 @@ check('ยกเลิกแล้วคืนเวลา', (function () use ($
 /* เดินทาง */
 $now = fn(string $x = 'now') => date('Y-m-d H:i:s', strtotime($x));
 q('UPDATE vehicle_bookings SET start_at = ?, end_at = ? WHERE id = ?', [$now('-3 hours'), $now('+3 hours'), $a]);
-check('คนขับคนอื่นบันทึกไม่ได้', $err(start_trip($u[8], $a, 600, $now()), 'บันทึกออกเดินทางไม่ได้'));
-check('เลขไมล์น้อยกว่าเดิมไม่ได้', $err(start_trip($u[7], $a, 499, $now()), 'น้อยกว่าครั้งล่าสุด'));
-check('เวลาออกในอนาคตไม่ได้', $err(start_trip($u[7], $a, 600, $now('+1 hour')), 'เวลาปัจจุบัน'));
-check('คนขับบันทึกออก', start_trip($u[7], $a, 600, $now('-2 hours'))[1] === null && $status($a) === 'in_use');
+check('ผู้ขอบันทึกออกไม่ได้', $err(start_trip($u[1], $a, 600, $now()), 'บันทึกออกเดินทางไม่ได้'));
+check('เลขไมล์น้อยกว่าเดิมไม่ได้', $err(start_trip($u[4], $a, 499, $now()), 'น้อยกว่าครั้งล่าสุด'));
+check('เวลาออกในอนาคตไม่ได้', $err(start_trip($u[4], $a, 600, $now('+1 hour')), 'เวลาปัจจุบัน'));
+check('งานพัสดุบันทึกออก', start_trip($u[4], $a, 600, $now('-2 hours'))[1] === null && $status($a) === 'in_use');
 check('ยกเลิกระหว่างเดินทางไม่ได้', $err(cancel_vehicle_booking($u[4], $a), 'ยกเลิกไม่ได้'));
 [$n] = $ask(1, 1, '08:00', 1, '09:00', ['passengers' => 2]); assign_vehicle($u[4], $n, 2, 1); decide_vehicle($u[5], $n, true); decide_vehicle($u[6], $n, true);
-check('รถยังไม่กลับ ออกงานถัดไปไม่ได้', $err(start_trip($u[7], $n, 700, $now()), 'ยังไม่กลับ'));
-check('เลขไมล์กลับน้อยกว่าออกไม่ได้', $err(finish_trip($u[7], $a, 599, $now()), 'ไม่น้อยกว่า'));
-check('เวลากลับก่อนออกไม่ได้', $err(finish_trip($u[7], $a, 700, $now('-5 hours')), 'หลังเวลาออก'));
-check('ปิดงาน', finish_trip($u[7], $a, 750, $now())[1] === null && $status($a) === 'completed' && (int) q('SELECT odometer FROM vehicles WHERE id=2')->fetchColumn() === 750);
+check('รถยังไม่กลับ ออกงานถัดไปไม่ได้', $err(start_trip($u[4], $n, 700, $now()), 'ยังไม่กลับ'));
+check('เลขไมล์กลับน้อยกว่าออกไม่ได้', $err(finish_trip($u[3], $a, 599, $now()), 'ไม่น้อยกว่า'));
+check('เวลากลับก่อนออกไม่ได้', $err(finish_trip($u[3], $a, 700, $now('-5 hours')), 'หลังเวลาออก'));
+check('ปิดงาน', finish_trip($u[3], $a, 750, $now())[1] === null && $status($a) === 'completed' && (int) q('SELECT odometer FROM vehicles WHERE id=2')->fetchColumn() === 750);
 
 /* สำรองและกู้คืน */
 $sums = function () { $o = []; foreach (q("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN) as $t) { $o[$t] = q("CHECKSUM TABLE `$t`")->fetch()['Checksum']; } return $o; };
