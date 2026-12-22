@@ -5,3 +5,4 @@ backups/*
 !backups/.htaccess
 *.log
 .claude/
+config/demo-accounts.txt

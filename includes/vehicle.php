@@ -69,6 +69,22 @@ function notify_permission(array $permissions, string $message, string $link, in
     }
 }
 
+/** เงื่อนไข SQL ของคำขอที่รอผู้ใช้คนนี้ดำเนินการ */
+function vehicle_todo_sql(array $user): string
+{
+    $status = array_filter([
+        has_permission($user, ...VEHICLE_STAFF) ? "'pending_assign'" : '',
+        has_permission($user, 'vehicle_deputy') ? "'pending_deputy'" : '',
+        has_permission($user, 'vehicle_director') ? "'pending_director'" : '',
+    ]);
+    return $status ? 'b.status IN (' . implode(',', $status) . ') AND b.start_at > NOW()' : '0';
+}
+
+function vehicle_todo_count(array $user): int
+{
+    return (int) q('SELECT COUNT(*) FROM vehicle_bookings b WHERE ' . vehicle_todo_sql($user))->fetchColumn();
+}
+
 /* ---------- อ่านข้อมูลและแสดงผล ---------- */
 
 function vehicle_badge(string $status): string

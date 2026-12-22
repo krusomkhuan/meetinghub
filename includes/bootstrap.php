@@ -19,6 +19,38 @@ function cfg(string $key): mixed
     return $GLOBALS['CONFIG'][$key];
 }
 
+/**
+ * ระบบที่กำลังเปิดอยู่: room, vehicle หรือ portal
+ * หน้าที่ใช้ร่วมกัน (ล็อกอิน แจ้งเตือน ข้อมูลของฉัน) ใช้ระบบล่าสุดที่ผู้ใช้เปิด
+ */
+function app_module(): string
+{
+    static $module = null;
+    if ($module === null) {
+        $page = substr($_SERVER['SCRIPT_NAME'] ?? '', strlen(cfg('base_url')) + 1);
+        if ($page === 'portal.php') {
+            return $module = 'portal';
+        }
+        if ($page === 'login.php' && in_array($_GET['app'] ?? '', ['room', 'vehicle'], true)) {
+            if ($_GET['app'] !== ($_SESSION['module'] ?? 'room')) {
+                unset($_SESSION['next']); // หน้าที่ค้างไว้เป็นของอีกระบบ
+            }
+            $_SESSION['module'] = $_GET['app'];
+        } elseif (!in_array($page, ['login.php', 'logout.php', 'register.php', 'notifications.php', 'profile.php'], true)) {
+            $_SESSION['module'] = preg_match('~^(admin/)?vehicle/~', $page) ? 'vehicle' : 'room';
+        }
+        $module = $_SESSION['module'] ?? 'room';
+    }
+    return $module;
+}
+
+/** ค่าตั้งของระบบที่เปิดอยู่ เช่น ชื่อ โลโก้ แบนเนอร์ */
+function app(string $key): mixed
+{
+    $defaults = ['home' => '', 'icon' => 'assets/icon.svg', 'color' => '#1b2a4e'];
+    return cfg('modules')[app_module()][$key] ?? $defaults[$key] ?? cfg($key);
+}
+
 function pdo_connect(bool $withDatabase = true): PDO
 {
     $dsn = 'mysql:host=' . cfg('db_host') . ';charset=utf8mb4' . ($withDatabase ? ';dbname=' . cfg('db_name') : '');
@@ -73,7 +105,7 @@ function abort(int $code, string $message): never
 {
     http_response_code($code);
     page_head('ไม่สามารถดำเนินการได้');
-    echo '<div class="empty"><i class="bi bi-exclamation-circle"></i><p>' . e($message) . '</p><a class="btn btn-primary" href="' . e(url()) . '">กลับหน้าแรก</a></div>';
+    echo '<div class="empty"><i class="bi bi-exclamation-circle"></i><p>' . e($message) . '</p><a class="btn btn-primary" href="' . e(url(app('home'))) . '">กลับหน้าแรก</a></div>';
     page_foot();
     exit;
 }
@@ -124,6 +156,7 @@ function current_user(): ?array
 
 function require_login(): array
 {
+    app_module();
     $user = current_user();
     if (!$user) {
         if (!is_post()) {

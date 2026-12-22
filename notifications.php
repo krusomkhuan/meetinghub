@@ -10,6 +10,6 @@ page_head('แจ้งเตือน', 'notifications');
 <div class="narrow"><div class="head"><h1>แจ้งเตือน</h1></div>
 <?php if (!$rows): ?><div class="panel empty"><i class="bi bi-bell"></i><p>ยังไม่มีการแจ้งเตือน</p></div><?php else: ?>
 <div class="list-group"><?php foreach ($rows as $n): ?>
-  <a class="list-group-item list-group-item-action<?= $n['is_read'] ? '' : ' fw-semibold' ?>" href="<?= e(url($n['link'])) ?>"><?= e($n['message']) ?><div class="sub fw-normal"><?= thai_date($n['created_at']) ?> <?= substr($n['created_at'], 11, 5) ?> น.</div></a>
+  <a class="list-group-item list-group-item-action<?= $n['is_read'] ? '' : ' fw-semibold' ?>" href="<?= e(url($n['link'])) ?>"><span class="module-tag module-<?= $n['module'] ?>"><?= $n['module'] === 'vehicle' ? 'รถ' : 'ห้อง' ?></span> <?= e($n['message']) ?><div class="sub fw-normal"><?= thai_date($n['created_at']) ?> <?= substr($n['created_at'], 11, 5) ?> น.</div></a>
 <?php endforeach ?></div><?php endif ?></div>
 <?php page_foot();

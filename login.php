@@ -1,7 +1,8 @@
 <?php
 require __DIR__ . '/includes/bootstrap.php';
+$module = app_module();
 if (current_user()) {
-    redirect('');
+    redirect(app('home'));
 }
 $error = null;
 if (is_post()) {
@@ -21,7 +22,7 @@ if (is_post()) {
         $error = $u['status'] === 'pending' ? 'บัญชีนี้รอผู้ดูแลเปิดใช้งาน' : 'บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแล';
     } else {
         q('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?', [$u['id']]);
-        $next = $_SESSION['next'] ?? url($u['role'] === 'admin' ? 'admin/' : '');
+        $next = $_SESSION['next'] ?? url($module === 'room' && $u['role'] === 'admin' ? 'admin/' : app('home'));
         unset($_SESSION['next'], $_SESSION['csrf']);
         session_regenerate_id(true);
         $_SESSION['uid'] = (int) $u['id'];
@@ -33,7 +34,7 @@ if (is_post()) {
 page_head('เข้าสู่ระบบ');
 ?>
 <div class="login-grid">
-<?php if ($banners = cfg('banners')): ?>
+<?php if ($banners = app('banners')): ?>
 <section id="banner" class="carousel slide banner" data-bs-ride="carousel" data-bs-interval="6000" aria-label="แนะนำระบบ">
   <div class="carousel-inner">
     <?php foreach ($banners as $i => [$file, $title, $text]): ?><div class="carousel-item<?= $i ? '' : ' active' ?>">
@@ -49,8 +50,8 @@ page_head('เข้าสู่ระบบ');
 </section>
 <?php endif ?>
 <div class="panel auth">
-  <h1 class="mb-1"><?= e(cfg('app_name')) ?></h1>
-  <p class="sub"><?= e(cfg('app_title')) ?></p>
+  <h1 class="mb-1"><?= e(app('app_name')) ?></h1>
+  <p class="sub"><?= e(app('app_title')) ?></p>
   <?php error_box($error) ?>
   <form method="post"><?= csrf_field() ?>
     <label class="form-label" for="username">ชื่อผู้ใช้หรืออีเมล</label><input class="form-control mb-3" id="username" name="username" value="<?= e(input('username')) ?>" autocomplete="username" required autofocus>

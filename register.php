@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/includes/bootstrap.php';
 if (current_user()) {
-    redirect('');
+    redirect(app('home'));
 }
 $error = null;
 if (is_post()) {
