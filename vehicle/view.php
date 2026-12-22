@@ -49,7 +49,7 @@ if (is_post()) {
 }
 $isOwner = (int) $b['user_id'] === (int) $user['id'];
 $isStaff = has_permission($user, ...VEHICLE_STAFF);
-$full = $isOwner || has_permission($user, ...VEHICLE_BACKOFFICE);
+$full = $isOwner || can_view_vehicle_admin($user);
 $upcoming = $b['start_at'] > date('Y-m-d H:i:s');
 $first = $b['status'] === 'pending_assign';
 $canAssign = $isStaff && ($first ? $upcoming : in_array($b['status'], ['pending_deputy', 'pending_director', 'approved'], true) && $b['end_at'] > date('Y-m-d H:i:s'));

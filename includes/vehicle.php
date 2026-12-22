@@ -58,6 +58,18 @@ function require_permission(string ...$any): array
     return $user;
 }
 
+/** เข้าหลังบ้านรถได้ ผู้ดูแลระบบดูได้ทุกอย่าง แต่จัดรถหรืออนุมัติไม่ได้ถ้าไม่ได้รับสิทธิ์ */
+function can_view_vehicle_admin(array $user): bool
+{
+    return $user['role'] === 'admin' || has_permission($user, ...VEHICLE_BACKOFFICE);
+}
+
+function require_vehicle_admin(): array
+{
+    $user = require_login();
+    return can_view_vehicle_admin($user) ? $user : require_permission(...VEHICLE_BACKOFFICE);
+}
+
 function notify_permission(array $permissions, string $message, string $link, int $exceptId = 0): void
 {
     $in = implode(',', array_fill(0, count($permissions), '?'));

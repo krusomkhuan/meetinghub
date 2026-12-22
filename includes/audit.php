@@ -17,6 +17,12 @@ const AUDIT_ACTIONS = [
     'backup_create' => 'สำรองข้อมูล', 'backup_download' => 'ดาวน์โหลดไฟล์สำรอง', 'backup_delete' => 'ลบไฟล์สำรอง', 'backup_failed' => 'สำรองข้อมูลไม่สำเร็จ',
 ];
 
+/** เหตุการณ์ของระบบจองรถ */
+function vehicle_audit_actions(): array
+{
+    return array_filter(AUDIT_ACTIONS, fn($k) => preg_match('/^((vehicle|car|driver)_|permission_update$)/', $k), ARRAY_FILTER_USE_KEY);
+}
+
 /** บันทึกเหตุการณ์ เก็บชื่อผู้ทำไว้ด้วยเพื่อให้อ่านได้แม้ชื่อถูกแก้ภายหลัง ห้ามใส่รหัสผ่านใน $detail */
 function audit(string $action, string $detail = '', ?array $user = null): void
 {

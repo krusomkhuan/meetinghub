@@ -10,7 +10,7 @@ function page_head(string $title, string $active = '', bool $admin = false): voi
     $canAdmin = $user && $module === 'room' && $user['role'] === 'admin';
     if ($user && $module === 'vehicle') {
         $front = ['index' => ['vehicle/', 'ปฏิทินรถ'], 'request' => ['vehicle/request.php', 'ขอใช้รถ'], 'my' => ['vehicle/my.php', 'คำขอของฉัน']];
-        $canAdmin = has_permission($user, ...VEHICLE_BACKOFFICE);
+        $canAdmin = can_view_vehicle_admin($user);
     }
     $adminPath = $module === 'vehicle' ? 'admin/vehicle/' : 'admin/';
     $adminHome = $admin ? $adminPath : app('home');
@@ -73,7 +73,9 @@ function page_head(string $title, string $active = '', bool $admin = false): voi
   <?= $link('vehicles', 'admin/vehicle/vehicles.php', 'รถ', '<i class="bi bi-car-front"></i>') ?>
   <?= $link('drivers', 'admin/vehicle/drivers.php', 'พนักงานขับ', '<i class="bi bi-person-badge"></i>') ?>
   <?php endif ?>
-  <?= $link('reports', 'admin/vehicle/reports.php', 'รายงานรายเดือน', '<i class="bi bi-bar-chart"></i>') ?>
+  <?= $link('reports', 'admin/vehicle/reports.php', 'รายงาน', '<i class="bi bi-bar-chart"></i>') ?>
+  <?= $staff || $user['role'] === 'admin' ? $link('logs', 'admin/vehicle/logs.php', 'บันทึกการใช้งาน', '<i class="bi bi-clock-history"></i>') : '' ?>
+  <?= $user['role'] === 'admin' ? $link('backups', 'admin/vehicle/backups.php', 'สำรองข้อมูล', '<i class="bi bi-database-down"></i>') : '' ?>
 </aside>
 <?php elseif ($admin): $pending = (int) q("SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND start_at > NOW()")->fetchColumn(); ?>
 <aside class="side nav">

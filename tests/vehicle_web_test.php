@@ -17,8 +17,8 @@ $adm->post('login.php', ['username' => 'adm@example.test', 'password' => $pw]);
 check('ผู้ดูแลล็อกอินจาก CarHub กลับ CarHub', $adm->to === 'vehicle/', $adm->to);
 $adm->get(''); check('หน้าห้องกลับเป็นธีมห้อง ใช้บัญชีเดียวกัน', $adm->code === 200 && $has($adm, 'app-room') && $has($adm, 'จองห้อง') && !$has($adm, 'ปฏิทินรถ'));
 $adm->get('vehicle/'); check('เมนูรถไม่มีเมนูห้อง', $has($adm, 'ปฏิทินรถ') && !$has($adm, 'ปฏิทินห้อง<'));
-check('ผู้ดูแลไม่มีลิงก์หลังบ้านรถ', !$has($adm, 'ไปหลังบ้าน'));
-$adm->get('admin/vehicle/'); check('ผู้ดูแลที่ไม่มีสิทธิ์เข้าหลังบ้านรถไม่ได้', $adm->code === 403);
+foreach (['', 'requests.php?status=all', 'reports.php', 'logs.php', 'backups.php'] as $p) { $adm->get("admin/vehicle/$p"); check("ผู้ดูแลเปิดหลังบ้านรถ $p", $adm->code === 200 && $has($adm, 'app-vehicle'), (string) $adm->code); }
+foreach (['trips.php', 'vehicles.php', 'drivers.php'] as $p) { $adm->get("admin/vehicle/$p"); check("ผู้ดูแลที่ไม่มีสิทธิ์รถจัดการ $p ไม่ได้", $adm->code === 403); }
 
 /* ผู้ใช้แต่ละบทบาท ผู้ดูแลกำหนดผ่านหน้าผู้ใช้ */
 $roles = ['req' => [], 'req2' => [], 'head' => ['vehicle_head'], 'supply' => ['vehicle_supply'], 'deputy' => ['vehicle_deputy'], 'director' => ['vehicle_director']];
@@ -38,7 +38,7 @@ $u['req']->post('admin/users.php?id=' . $ids['req'], ['permissions' => ['vehicle
 
 /* สิทธิ์เข้าหน้าหลังบ้าน */
 $allow = ['index.php' => ['head', 'supply', 'deputy', 'director'], 'requests.php?status=all' => ['head', 'supply', 'deputy', 'director'], 'reports.php' => ['head', 'supply', 'deputy', 'director'], 'reports.php?export=csv' => ['head', 'supply', 'deputy', 'director'],
-          'trips.php' => ['head', 'supply'], 'vehicles.php' => ['head', 'supply'], 'drivers.php' => ['head', 'supply']];
+          'trips.php' => ['head', 'supply'], 'vehicles.php' => ['head', 'supply'], 'drivers.php' => ['head', 'supply'], 'logs.php' => ['head', 'supply'], 'backups.php' => []];
 foreach ($allow as $page => $who) { foreach ($roles as $name => $_) { $u[$name]->get("admin/vehicle/$page"); $want = in_array($name, $who, true) ? 200 : 403; check("$name เปิด $page ได้ $want", $u[$name]->code === $want, (string) $u[$name]->code); } }
 foreach (['head', 'director'] as $name) { foreach (['admin/', 'admin/bookings.php', 'admin/users.php', 'admin/backups.php'] as $page) { $u[$name]->get($page); check("$name เข้า $page ไม่ได้", $u[$name]->code === 403); } }
 
@@ -69,6 +69,7 @@ check('ข้อความผู้ใช้ถูก escape', !$has($u['req2'
 $u['supply']->get('vehicle/view.php?id=1'); check('งานพัสดุเห็นแบบฟอร์มจัดรถ', $has($u['supply'], 'จัดรถและส่งต่อ') && $has($u['supply'], 'ภารกิจลับเฉพาะ'));
 $act('supply', ['action' => 'assign', 'vehicle_id' => 1, 'driver_id' => '']); check('ไม่ระบุคนขับส่งต่อไม่ได้', $st() === 'pending_assign');
 $act('supply', ['action' => 'assign', 'vehicle_id' => 1, 'driver_id' => 1]); check('งานพัสดุจัดรถ', $st() === 'pending_deputy');
+$adm->post('vehicle/view.php?id=1', ['action' => 'approve'], 'vehicle/my.php'); check('ผู้ดูแลที่ไม่มีสิทธิ์อนุมัติแทนไม่ได้', $st() === 'pending_deputy');
 $act('head', ['action' => 'assign', 'vehicle_id' => 2, 'driver_id' => 1, 'note' => 'สลับคัน']); check('หัวหน้ายานพาหนะเปลี่ยนรถ', $st() === 'pending_deputy' && $val('SELECT vehicle_id FROM vehicle_bookings WHERE id=1') === '2');
 foreach (['req', 'head', 'supply', 'director'] as $n) { $act($n, ['action' => 'approve']); } check('ขั้นรองฯ เฉพาะรองฯ', $st() === 'pending_deputy');
 $act('deputy', ['action' => 'approve']); check('รองฯ เห็นชอบ', $st() === 'pending_director');
@@ -94,11 +95,13 @@ $act('head', ['action' => 'return', 'odometer' => 1234, 'date' => date('Y-m-d'),
 $car($u['supply'], ['odometer_was' => 1000, 'note' => 'แก้'], '?id=1'); check('แก้รถจากหน้าที่เปิดค้างไม่ทับเลขไมล์ใหม่', $val('SELECT odometer FROM vehicles WHERE id=1') === '1234');
 /* รายงาน */
 $db->exec("UPDATE vehicle_trips SET left_at = NOW() - INTERVAL 90 MINUTE");
-$m = $val("SELECT DATE_FORMAT(left_at, '%Y-%m') FROM vehicle_trips");
-$u['director']->get("admin/vehicle/reports.php?month=$m"); check('รายงานเดือน: 1 เที่ยว 234 กม.', $has($u['director'], '<b>1</b>เที่ยวที่ปิดงานแล้ว') && $has($u['director'], '<b>234</b>กิโลเมตร') && $has($u['director'], '<b>4</b>ผู้เดินทางรวม'));
-$csv = $u['director']->get("admin/vehicle/reports.php?month=$m&export=csv"); $lines = array_map(fn($l) => str_getcsv($l, ',', '"', ''), explode("\n", trim(substr($csv, 3))));
+$m = $val('SELECT DATE(left_at) FROM vehicle_trips');
+$prev = date('Y-m-d', strtotime("$m -1 day"));
+$u['director']->get("admin/vehicle/reports.php?from=$prev&to=$prev"); check('รายงานวันอื่นไม่นับเที่ยวนี้', !$has($u['director'], '<b>234</b>กิโลเมตร'));
+$u['director']->get("admin/vehicle/reports.php?from=$m&to=$m"); check('รายงานวันนั้น: 1 เที่ยว 234 กม.', $has($u['director'], '<b>1</b>เที่ยวที่ปิดงานแล้ว') && $has($u['director'], '<b>234</b>กิโลเมตร') && $has($u['director'], '<b>4</b>ผู้เดินทางรวม'));
+$csv = $u['director']->get("admin/vehicle/reports.php?from=$m&to=$m&export=csv"); $lines = array_map(fn($l) => str_getcsv($l, ',', '"', ''), explode("\n", trim(substr($csv, 3))));
 check('CSV มี BOM ข้อมูลครบ และกันสูตร', str_starts_with($csv, "\xEF\xBB\xBF") && count($lines) === 2 && count($lines[0]) === count($lines[1]) && $lines[1][16] === '234' && $lines[1][18] === "'=1+1", json_encode($lines, JSON_UNESCAPED_UNICODE));
-$u['director']->get('admin/vehicle/reports.php?month=xx&vehicle=999'); check('ตัวกรองผิดรูปแบบไม่พัง', $u['director']->code === 200);
+$u['director']->get('admin/vehicle/reports.php?from=xx&to=2020-13-45&vehicle=999'); check('ตัวกรองผิดรูปแบบไม่พัง', $u['director']->code === 200);
 /* ไม่อนุมัติ ยกเลิก แจ้งเตือน */
 $ask('req2', ['start_date' => $d(10), 'end_date' => $d(10)]); $act('supply', ['action' => 'reject', 'note' => ''], 2); check('ไม่อนุมัติต้องมีเหตุผล', $st(2) === 'pending_assign');
 $act('supply', ['action' => 'reject', 'note' => 'รถไม่พอ'], 2); check('งานพัสดุไม่อนุมัติ', $st(2) === 'rejected');
@@ -110,6 +113,22 @@ $u['req']->get('vehicle/view.php?id=999'); check('ไม่พบคำขอ', 
 $u['req']->get('vehicle/'); $u['req']->post('logout.php', [], 'vehicle/my.php'); check('ออกจากระบบ', $u['req']->to === 'login.php');
 $u['req']->get('login.php'); check('ออกจาก CarHub แล้วหน้าล็อกอินยังเป็น CarHub', $has($u['req'], 'app-vehicle'));
 $u['req']->get('login.php?app=room'); check('สลับหน้าล็อกอินเป็นห้อง', $has($u['req'], 'app-room'));
+/* log และสำรองข้อมูลใน CarHub */
+$u['head']->get('admin/vehicle/logs.php'); check('log รถมีเฉพาะเหตุการณ์รถ และไม่แสดง IP ให้ผู้ไม่ใช่ผู้ดูแล', $has($u['head'], '<td class="text-nowrap">รถกลับและปิดงาน') && !$has($u['head'], '<td class="text-nowrap">เข้าสู่ระบบ') && !$has($u['head'], '<th>IP</th>') && !$has($u['head'], '127.0.0.1'));
+$u['head']->get('admin/vehicle/logs.php?action=login'); check('ขอดู log ล็อกอินผ่าน CarHub ไม่ได้', !$has($u['head'], '<td class="text-nowrap">เข้าสู่ระบบ'));
+$u['head']->get('admin/vehicle/logs.php?q=127.0.0'); check('ผู้ไม่ใช่ผู้ดูแลค้นด้วย IP ไม่ได้', $has($u['head'], 'ไม่พบบันทึก'));
+$u['head']->get('admin/logs.php'); check('log ทั้งระบบเฉพาะผู้ดูแล', $u['head']->code === 403);
+$adm->get('admin/vehicle/logs.php?q=' . urlencode('ร้อยเอ็ด')); check('ค้นหา log รถ', $has($adm, 'รถออกเดินทาง') && $has($adm, '<th>IP</th>'));
+// ชุดทดสอบอื่นสร้างไฟล์สำรองพร้อมกันได้ จึงอ้างไฟล์จาก log ของฐานข้อมูลชุดนี้
+$made = fn() => $val("SELECT COUNT(*) FROM audit_logs WHERE action = 'backup_create'");
+$u['head']->post('admin/vehicle/backups.php', ['action' => 'create'], 'vehicle/my.php'); check('หัวหน้ายานพาหนะสำรองข้อมูลไม่ได้', $u['head']->code === 403 && $made() === '0');
+$adm->post('admin/vehicle/backups.php', ['action' => 'create']); check('สำรองจาก CarHub แล้วกลับหน้าเดิม', $adm->to === 'admin/vehicle/backups.php', $adm->to);
+$file = $val("SELECT detail FROM audit_logs WHERE action = 'backup_create'"); check('ได้ไฟล์สำรองหนึ่งไฟล์', $made() === '1' && is_file(__DIR__ . '/../backups/' . $file));
+ $sqlText = $adm->post('admin/vehicle/backups.php', ['action' => 'download', 'file' => $file]);
+foreach (['rooms', 'bookings', 'vehicles', 'drivers', 'vehicle_bookings', 'vehicle_approvals', 'vehicle_trips', 'user_permissions'] as $t) { check("ไฟล์สำรองมีข้อมูล $t", str_contains($sqlText, "INSERT INTO `$t`")); }
+$adm->get('admin/backups.php'); check('ไฟล์เดียวกันเห็นจากระบบห้อง', $has($adm, $file) && $has($adm, 'app-room'));
+$adm->post('admin/vehicle/backups.php', ['action' => 'delete', 'file' => $file]); clearstatcache(); check('ลบไฟล์ทดสอบ', !is_file(__DIR__ . '/../backups/' . $file));
+
 /* ถอนสิทธิ์มีผลทันที */
 $adm->post('admin/users.php?id=' . $ids['supply'], ['full_name' => 'ชื่อ supply', 'username' => 'supply', 'password' => '', 'role' => 'staff', 'status' => 'active', 'department' => '', 'phone' => '']);
 $u['supply']->get('admin/vehicle/'); check('ถอนสิทธิ์มีผลทันที', $u['supply']->code === 403);

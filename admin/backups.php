@@ -38,7 +38,7 @@ if (is_post()) {
             flash('ลบไฟล์ไม่สำเร็จ', 'danger');
         }
     }
-    redirect('admin/backups.php');
+    redirect(app_module() === 'vehicle' ? 'admin/vehicle/backups.php' : 'admin/backups.php');
 }
 $files = backup_list();
 $autoFiles = array_values(array_filter($files, 'backup_is_auto'));
@@ -47,7 +47,7 @@ $autoOk = $lastAuto && $lastAuto > new DateTimeImmutable('-48 hours');
 $size = fn(int $bytes) => $bytes >= 1048576 ? number_format($bytes / 1048576, 1) . ' MB' : number_format(max(1, $bytes / 1024)) . ' KB';
 page_head('สำรองข้อมูล', 'backups', true);
 ?>
-<div class="head"><div><h1>สำรองข้อมูล</h1><p>เก็บข้อมูลทั้งระบบ: ผู้ใช้ ห้อง การจอง แจ้งเตือน และบันทึกการใช้งาน</p></div>
+<div class="head"><div><h1>สำรองข้อมูล</h1><p>ไฟล์เดียวเก็บข้อมูลทั้งสองระบบ: ผู้ใช้ จองห้อง จองรถ แจ้งเตือน และบันทึกการใช้งาน</p></div>
   <form method="post"><?= csrf_field() ?><button class="btn btn-primary" name="action" value="create"><i class="bi bi-database-down"></i> สำรองข้อมูลตอนนี้</button></form></div>
 <div class="alert alert-<?= $autoOk ? 'success' : 'danger' ?>"><?php if ($autoOk): ?>สำรองอัตโนมัติทำงานปกติ ครั้งล่าสุด <?= thai_date($lastAuto) ?> <?= $lastAuto->format('H:i') ?> น. เก็บไว้ <?= (int) cfg('backup_keep') ?> ไฟล์ล่าสุด<?php else: ?><strong>ไม่มีการสำรองอัตโนมัติใน 48 ชั่วโมงที่ผ่านมา</strong><?= $lastAuto ? ' ครั้งล่าสุด ' . thai_date($lastAuto) : '' ?> ตรวจงาน “PT Meeting Hub Backup” ใน Task Scheduler ของเครื่องเซิร์ฟเวอร์<?php endif ?></div>
 <div class="alert alert-warning">ไฟล์สำรองมีข้อมูลส่วนบุคคลของผู้ใช้ ให้เก็บในที่ปลอดภัย และควรดาวน์โหลดไว้นอกเครื่องเซิร์ฟเวอร์ด้วย เผื่อเครื่องเสีย</div>

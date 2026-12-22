@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../../includes/bootstrap.php';
-$user = require_permission(...VEHICLE_BACKOFFICE);
+$user = require_vehicle_admin();
 $tabs = ['todo' => 'รอฉันดำเนินการ'] + VEHICLE_BOOKING_STATUS + ['all' => 'ทั้งหมด'];
 $status = isset($tabs[query_param('status')]) ? query_param('status') : 'todo';
 $page = max(1, (int) query_param('page'));

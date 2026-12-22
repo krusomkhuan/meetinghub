@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../../includes/bootstrap.php';
-$user = require_permission(...VEHICLE_BACKOFFICE);
+$user = require_vehicle_admin();
 $count = fn(string $sql) => (int) q($sql)->fetchColumn();
 $todo = q(VEHICLE_BOOKING_SELECT . 'WHERE ' . vehicle_todo_sql($user) . ' ORDER BY b.start_at LIMIT 50')->fetchAll();
 $today = q(VEHICLE_BOOKING_SELECT . "WHERE b.status = 'in_use' OR (b.status IN ('approved','completed') AND b.start_at < CURDATE() + INTERVAL 1 DAY AND b.end_at > CURDATE()) ORDER BY b.start_at")->fetchAll();
