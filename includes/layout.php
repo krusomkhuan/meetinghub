@@ -75,7 +75,6 @@ function page_head(string $title, string $active = '', bool $admin = false): voi
   <?php endif ?>
   <?= $link('reports', 'admin/vehicle/reports.php', 'รายงาน', '<i class="bi bi-bar-chart"></i>') ?>
   <?= $staff || $user['role'] === 'admin' ? $link('logs', 'admin/vehicle/logs.php', 'บันทึกการใช้งาน', '<i class="bi bi-clock-history"></i>') : '' ?>
-  <?= $user['role'] === 'admin' ? $link('backups', 'admin/vehicle/backups.php', 'สำรองข้อมูล', '<i class="bi bi-database-down"></i>') : '' ?>
 </aside>
 <?php elseif ($admin): $pending = (int) q("SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND start_at > NOW()")->fetchColumn(); ?>
 <aside class="side nav">

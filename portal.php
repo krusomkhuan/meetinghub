@@ -10,4 +10,5 @@ page_head('เลือกระบบ');
 <div class="portal"><?php foreach ($systems as [$path, $key, $icon, $name, $title, $text]): ?>
   <a class="portal-card portal-<?= $key ?>" href="<?= e(url($path)) ?>"><img src="<?= e(url($icon)) ?>" alt="" width="84" height="84"><strong><?= e($name) ?></strong><span><?= e($title) ?></span><small><?= e($text) ?></small></a>
 <?php endforeach ?></div>
+<?php if ((current_user()['role'] ?? '') === 'admin'): ?><p class="text-center mt-4"><a class="btn btn-outline-secondary" href="<?= e(url('admin/backups.php')) ?>"><i class="bi bi-database-down"></i> สำรองข้อมูลทั้ง 2 ระบบ</a></p><?php endif ?>
 <?php page_foot();

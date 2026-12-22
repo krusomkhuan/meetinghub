@@ -38,7 +38,7 @@ if (is_post()) {
             flash('ลบไฟล์ไม่สำเร็จ', 'danger');
         }
     }
-    redirect(app_module() === 'vehicle' ? 'admin/vehicle/backups.php' : 'admin/backups.php');
+    redirect('admin/backups.php');
 }
 $files = backup_list();
 $autoFiles = array_values(array_filter($files, 'backup_is_auto'));
@@ -47,7 +47,7 @@ $autoOk = $lastAuto && $lastAuto > new DateTimeImmutable('-48 hours');
 $size = fn(int $bytes) => $bytes >= 1048576 ? number_format($bytes / 1048576, 1) . ' MB' : number_format(max(1, $bytes / 1024)) . ' KB';
 page_head('สำรองข้อมูล', 'backups', true);
 ?>
-<div class="head"><div><h1>สำรองข้อมูล</h1><p>ไฟล์เดียวเก็บข้อมูลทั้งสองระบบ: ผู้ใช้ จองห้อง จองรถ แจ้งเตือน และบันทึกการใช้งาน</p></div>
+<div class="head"><div><h1>สำรองข้อมูลทั้ง 2 ระบบ</h1><p>กดครั้งเดียวได้ไฟล์เดียวที่มีข้อมูลครบทั้ง <?= e(cfg('app_name')) ?> และ <?= e(cfg('modules')['vehicle']['app_name']) ?> รวมผู้ใช้ แจ้งเตือน และบันทึกการใช้งาน</p></div>
   <form method="post"><?= csrf_field() ?><button class="btn btn-primary" name="action" value="create"><i class="bi bi-database-down"></i> สำรองข้อมูลตอนนี้</button></form></div>
 <div class="alert alert-<?= $autoOk ? 'success' : 'danger' ?>"><?php if ($autoOk): ?>สำรองอัตโนมัติทำงานปกติ ครั้งล่าสุด <?= thai_date($lastAuto) ?> <?= $lastAuto->format('H:i') ?> น. เก็บไว้ <?= (int) cfg('backup_keep') ?> ไฟล์ล่าสุด<?php else: ?><strong>ไม่มีการสำรองอัตโนมัติใน 48 ชั่วโมงที่ผ่านมา</strong><?= $lastAuto ? ' ครั้งล่าสุด ' . thai_date($lastAuto) : '' ?> ตรวจงาน “PT Meeting Hub Backup” ใน Task Scheduler ของเครื่องเซิร์ฟเวอร์<?php endif ?></div>
 <div class="alert alert-warning">ไฟล์สำรองมีข้อมูลส่วนบุคคลของผู้ใช้ ให้เก็บในที่ปลอดภัย และควรดาวน์โหลดไว้นอกเครื่องเซิร์ฟเวอร์ด้วย เผื่อเครื่องเสีย</div>
@@ -59,5 +59,5 @@ page_head('สำรองข้อมูล', 'backups', true);
     <button class="btn btn-sm btn-outline-danger" name="action" value="delete" data-confirm="ลบไฟล์สำรองนี้ถาวรใช่ไหม กู้คืนไม่ได้">ลบ</button></form></td></tr><?php endforeach ?>
 </tbody></table><?php endif ?></div>
 <h2>วิธีกู้คืน</h2>
-<div class="panel"><ol class="mb-0"><li>สำรองข้อมูลปัจจุบันก่อน</li><li>เปิด phpMyAdmin แล้วเลือกฐานข้อมูล <code><?= e(cfg('db_name')) ?></code></li><li>ไปที่แท็บ Import เลือกไฟล์ .sql แล้วกดเริ่ม ข้อมูลปัจจุบันจะถูกแทนที่ด้วยข้อมูลในไฟล์</li></ol></div>
+<div class="panel"><ol class="mb-0"><li>สำรองข้อมูลปัจจุบันก่อน</li><li>เปิด phpMyAdmin แล้วเลือกฐานข้อมูล <code><?= e(cfg('db_name')) ?></code></li><li>ไปที่แท็บ Import เลือกไฟล์ .sql แล้วกดเริ่ม ข้อมูลปัจจุบันของทั้ง 2 ระบบจะถูกแทนที่ด้วยข้อมูลในไฟล์</li></ol></div>
 <?php page_foot();
